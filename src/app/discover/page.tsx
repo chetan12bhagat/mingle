@@ -6,6 +6,7 @@ import Link from "next/link";
 import ProtectedAppLayout from "@/components/layout/DashboardShell";
 import { dbService } from "@/lib/db-client";
 import { Profile, ProfilePhoto, ProfileAnswer } from "@/types";
+import { formatDistance } from "@/lib/utils";
 import { 
   Heart, 
   X, 
@@ -26,7 +27,12 @@ import confetti from "canvas-confetti";
 export default function DiscoverPage() {
   const [profiles, setProfiles] = useState<Profile[]>([]);
   const [currentIndex, setCurrentIndex] = useState(0);
-  const [activeFilter, setActiveFilter] = useState({ intent: "all", city: "" });
+  const [activeFilter, setActiveFilter] = useState({ 
+    intent: "all", 
+    city: "",
+    maxDistanceKm: 30,
+    strictRadius: true 
+  });
   const [showFilterModal, setShowFilterModal] = useState(false);
 
   // Like modal state
@@ -137,9 +143,15 @@ export default function DiscoverPage() {
             <h1 className="font-editorial text-2xl sm:text-3xl font-bold text-charcoal-900">
               Discover
             </h1>
-            <p className="text-xs text-charcoal-600">
-              Double-tap photos or prompt responses to send intentional likes.
-            </p>
+            <div className="flex items-center gap-2 mt-1">
+              <span className="inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full text-[11px] font-semibold bg-burgundy-50 text-burgundy-800 border border-burgundy-200">
+                <MapPin className="w-3.5 h-3.5 text-burgundy-700" />
+                {activeFilter.strictRadius ? `Within ${activeFilter.maxDistanceKm} km` : "Expanded Radius"}
+              </span>
+              <span className="text-[11px] text-charcoal-500">
+                {profiles.length} compatible {profiles.length === 1 ? "match" : "matches"} nearby
+              </span>
+            </div>
           </div>
 
           <button
@@ -188,17 +200,22 @@ export default function DiscoverPage() {
                     </span>
                   </div>
 
-                  <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-rose-100/90 font-medium">
-                    {currentProfile.profession && (
-                      <span className="flex items-center gap-1.5">
-                        <Briefcase className="w-3.5 h-3.5" />
-                        {currentProfile.profession}
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs text-rose-100/90 font-medium">
+                    {currentProfile.distance_km !== undefined && (
+                      <span className="flex items-center gap-1 font-bold text-white bg-white/20 backdrop-blur-md px-2.5 py-0.5 rounded-full text-[11px]">
+                        <MapPin className="w-3.5 h-3.5 text-rose-soft" />
+                        {formatDistance(currentProfile.distance_km)}
                       </span>
                     )}
                     {currentProfile.city && (
                       <span className="flex items-center gap-1.5">
-                        <MapPin className="w-3.5 h-3.5" />
                         {currentProfile.city}
+                      </span>
+                    )}
+                    {currentProfile.profession && (
+                      <span className="flex items-center gap-1.5">
+                        <Briefcase className="w-3.5 h-3.5" />
+                        {currentProfile.profession}
                       </span>
                     )}
                     {currentProfile.education && (
@@ -416,7 +433,7 @@ export default function DiscoverPage() {
             <div className="pt-2 flex justify-center gap-3">
               <button
                 onClick={() => {
-                  setActiveFilter({ intent: "all", city: "" });
+                  setActiveFilter({ intent: "all", city: "", maxDistanceKm: 30, strictRadius: true });
                   loadProfiles();
                 }}
                 className="px-6 py-2.5 bg-burgundy-700 text-white rounded-full text-xs font-semibold shadow-md"
@@ -592,7 +609,48 @@ export default function DiscoverPage() {
                 </button>
               </div>
 
-              <div className="space-y-4">
+              <div className="space-y-5">
+                {/* 30 km Radius Filter Slider */}
+                <div>
+                  <div className="flex justify-between items-center text-xs font-semibold text-charcoal-800 mb-1.5">
+                    <span className="flex items-center gap-1.5">
+                      <MapPin className="w-3.5 h-3.5 text-burgundy-700" />
+                      Maximum Radius
+                    </span>
+                    <span className="font-bold text-burgundy-700 bg-burgundy-50 px-2 py-0.5 rounded-full border border-burgundy-200">
+                      {activeFilter.maxDistanceKm} km
+                    </span>
+                  </div>
+                  <input
+                    type="range"
+                    min={5}
+                    max={100}
+                    step={5}
+                    value={activeFilter.maxDistanceKm}
+                    onChange={(e) => setActiveFilter({ ...activeFilter, maxDistanceKm: Number(e.target.value) })}
+                    className="w-full accent-burgundy-700 h-2 bg-cream-200 rounded-lg cursor-pointer"
+                  />
+                  <div className="flex justify-between text-[10px] text-charcoal-400 mt-1">
+                    <span>5 km (Local)</span>
+                    <span className="font-bold text-burgundy-800">30 km (Standard)</span>
+                    <span>100 km (Regional)</span>
+                  </div>
+                </div>
+
+                {/* Strict Location Boundary Toggle */}
+                <div className="p-3 bg-cream-50 rounded-2xl border border-burgundy-200/60 flex items-center justify-between">
+                  <div>
+                    <p className="text-xs font-bold text-charcoal-900">Strict 30 km Boundary</p>
+                    <p className="text-[10px] text-charcoal-500">Only recommend people within your selected radius.</p>
+                  </div>
+                  <input
+                    type="checkbox"
+                    checked={activeFilter.strictRadius}
+                    onChange={(e) => setActiveFilter({ ...activeFilter, strictRadius: e.target.checked })}
+                    className="w-4 h-4 text-burgundy-700 rounded accent-burgundy-700"
+                  />
+                </div>
+
                 <div>
                   <label className="block text-xs font-semibold uppercase text-charcoal-700 mb-1.5">
                     Relationship Intent
@@ -617,7 +675,7 @@ export default function DiscoverPage() {
                     type="text"
                     value={activeFilter.city}
                     onChange={(e) => setActiveFilter({ ...activeFilter, city: e.target.value })}
-                    placeholder="e.g. Mumbai, Bengaluru"
+                    placeholder="e.g. Bandra, Mumbai, Thane"
                     className="w-full p-3 bg-cream-50 border border-burgundy-200 rounded-2xl text-xs"
                   />
                 </div>

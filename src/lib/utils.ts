@@ -34,3 +34,33 @@ export function formatCurrency(amount: number, currency: "INR" | "USD" = "INR"):
   }
   return `$${amount.toLocaleString("en-US")}`;
 }
+
+/**
+ * Calculates geodesic surface distance in kilometers using the Haversine formula
+ */
+export function calculateDistance(
+  lat1: number,
+  lon1: number,
+  lat2: number,
+  lon2: number
+): number {
+  const R = 6371; // Earth's mean radius in kilometers
+  const dLat = ((lat2 - lat1) * Math.PI) / 180;
+  const dLon = ((lon2 - lon1) * Math.PI) / 180;
+  const a =
+    Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+    Math.cos((lat1 * Math.PI) / 180) *
+      Math.cos((lat2 * Math.PI) / 180) *
+      Math.sin(dLon / 2) *
+      Math.sin(dLon / 2);
+  const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+  const distance = R * c;
+  return Math.round(distance * 10) / 10; // Round to 1 decimal place
+}
+
+export function formatDistance(distanceKm?: number): string {
+  if (distanceKm === undefined || distanceKm === null) return "Nearby";
+  if (distanceKm < 1) return "< 1 km away";
+  return `${Math.round(distanceKm)} km away`;
+}
+

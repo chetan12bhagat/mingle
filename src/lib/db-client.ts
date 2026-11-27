@@ -15,6 +15,7 @@ import {
   MOCK_PROMPTS,
   MOCK_INTERESTS
 } from "./supabase/mock-data";
+import { calculateDistance } from "./utils";
 
 class MingleDataService {
   private profiles: Profile[] = [...MOCK_PROFILES];
@@ -123,19 +124,57 @@ class MingleDataService {
   private dailyLikesUsedToday: number = 1;
   private reports: ModerationReport[] = [];
 
-  // 1. DISCOVERY & FILTERING
-  public getDiscoverProfiles(filters?: { minAge?: number; maxAge?: number; intent?: string; city?: string }): Profile[] {
-    // Exclude matches
+  // 1. DISCOVERY & LOCATION-SPECIFIC FILTERING (30 km default)
+  public getDiscoverProfiles(filters?: { 
+    minAge?: number; 
+    maxAge?: number; 
+    intent?: string; 
+    city?: string;
+    maxDistanceKm?: number;
+    strictRadius?: boolean;
+  }): Profile[] {
+    const userLat = this.currentUser.latitude ?? 19.0596;
+    const userLon = this.currentUser.longitude ?? 72.8295;
+    const maxRadius = filters?.maxDistanceKm ?? 30;
+    const isStrict = filters?.strictRadius ?? true;
+
+    // Exclude existing matches
     const matchedUserIds = this.matches.map(m => m.matched_profile.id);
-    return this.profiles.filter(p => {
-      if (p.id === this.currentUser.id) return false;
-      if (matchedUserIds.includes(p.id)) return false;
-      if (filters?.minAge && p.age < filters.minAge) return false;
-      if (filters?.maxAge && p.age > filters.maxAge) return false;
-      if (filters?.intent && filters.intent !== "all" && p.relationship_intent !== filters.intent) return false;
-      if (filters?.city && !p.city.toLowerCase().includes(filters.city.toLowerCase())) return false;
-      return true;
-    });
+
+    return this.profiles
+      .filter(p => {
+        if (p.id === this.currentUser.id) return false;
+        if (matchedUserIds.includes(p.id)) return false;
+        if (filters?.minAge && p.age < filters.minAge) return false;
+        if (filters?.maxAge && p.age > filters.maxAge) return false;
+        if (filters?.intent && filters.intent !== "all" && p.relationship_intent !== filters.intent) return false;
+        if (filters?.city && !p.city.toLowerCase().includes(filters.city.toLowerCase())) return false;
+        return true;
+      })
+      .map(p => {
+        // Compute real-world geodesic distance using Haversine
+        if (p.latitude && p.longitude) {
+          const dist = calculateDistance(userLat, userLon, p.latitude, p.longitude);
+          return {
+            ...p,
+            distance_km: dist,
+          };
+        }
+        return p;
+      })
+      .filter(p => {
+        // Enforce 30 km radius restriction if strictRadius is active
+        if (isStrict && p.distance_km !== undefined) {
+          return p.distance_km <= maxRadius;
+        }
+        return true;
+      })
+      .sort((a, b) => {
+        // Proximity-first ranking
+        const distA = a.distance_km ?? 9999;
+        const distB = b.distance_km ?? 9999;
+        return distA - distB;
+      });
   }
 
   // 2. SEND LIKE (With specific content target & optional intro message)

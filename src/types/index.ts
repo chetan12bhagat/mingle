@@ -73,6 +73,7 @@ export interface Profile {
   answers: ProfileAnswer[];
   interests: Interest[];
   match_score?: number;
+  distance_km?: number;
   shared_reasons?: string[];
 }
 

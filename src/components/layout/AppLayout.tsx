@@ -14,7 +14,8 @@ import {
   CreditCard, 
   Settings, 
   LogOut,
-  Bell
+  Bell,
+  MapPin
 } from "lucide-react";
 import { dbService } from "@/lib/db-client";
 import { useState, useEffect } from "react";
@@ -176,6 +177,28 @@ export function AppRightSidebar() {
         >
           <Sparkles className="w-3.5 h-3.5 text-burgundy-700" />
           Get Unlimited with Plus
+        </Link>
+      </div>
+
+      {/* Location Radius Widget */}
+      <div className="bg-white p-5 rounded-3xl border border-burgundy-200/60 shadow-sm space-y-2.5">
+        <div className="flex items-center justify-between">
+          <span className="text-xs font-semibold text-charcoal-800 uppercase tracking-wider flex items-center gap-1.5">
+            <MapPin className="w-3.5 h-3.5 text-burgundy-700" />
+            Location Match
+          </span>
+          <span className="text-xs font-bold text-burgundy-700 bg-burgundy-50 px-2 py-0.5 rounded-full border border-burgundy-200">
+            30 km
+          </span>
+        </div>
+        <p className="text-[11px] text-charcoal-500 leading-snug">
+          Matches restricted around Bandra, Mumbai & neighboring hubs under 30 km.
+        </p>
+        <Link
+          href="/preferences"
+          className="text-[11px] font-semibold text-burgundy-700 hover:underline block text-right"
+        >
+          Configure Radius →
         </Link>
       </div>
 

@@ -7,7 +7,7 @@ import { SlidersHorizontal, Save, CheckCircle2 } from "lucide-react";
 export default function PreferencesPage() {
   const [minAge, setMinAge] = useState(23);
   const [maxAge, setMaxAge] = useState(32);
-  const [maxDistance, setMaxDistance] = useState(40);
+  const [maxDistance, setMaxDistance] = useState(30);
   const [intent, setIntent] = useState("long_term");
   const [saved, setSaved] = useState(false);
 
@@ -64,17 +64,28 @@ export default function PreferencesPage() {
 
           <div>
             <div className="flex justify-between text-xs font-semibold text-charcoal-800 mb-1.5">
-              <span>Maximum Distance</span>
-              <span className="text-burgundy-700">{maxDistance} km</span>
+              <span>Maximum Match Distance Radius</span>
+              <span className="font-bold text-burgundy-700 bg-burgundy-50 px-2.5 py-0.5 rounded-full border border-burgundy-200">
+                {maxDistance} km radius
+              </span>
             </div>
             <input
               type="range"
               min={5}
               max={100}
+              step={5}
               value={maxDistance}
               onChange={(e) => setMaxDistance(Number(e.target.value))}
               className="w-full accent-burgundy-700"
             />
+            <div className="flex justify-between text-[10px] text-charcoal-400 mt-1">
+              <span>5 km (Local)</span>
+              <span className="font-bold text-burgundy-800">30 km (Standard)</span>
+              <span>100 km (Regional)</span>
+            </div>
+            <p className="text-[11px] text-charcoal-500 mt-1.5">
+              Optimal 30 km radius ensures matches are close enough for genuine real-world dates.
+            </p>
           </div>
 
           <div>
