@@ -1,24 +1,63 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import ProtectedAppLayout from "@/components/layout/DashboardShell";
-import { CURRENT_USER_MOCK } from "@/lib/supabase/mock-data";
+import { dbService } from "@/lib/db-client";
+import { Profile } from "@/types";
 import { 
   Edit3, 
   MapPin, 
   Briefcase, 
-  GraduationCap, 
-  Heart, 
   ShieldCheck, 
-  Settings, 
   Sparkles,
-  Eye
+  ImagePlus,
+  ArrowRight
 } from "lucide-react";
 
 export default function MyProfilePage() {
-  const profile = CURRENT_USER_MOCK;
+  const [profile, setProfile] = useState<Profile | null>(null);
+
+  useEffect(() => {
+    const cur = dbService.getCurrentUser();
+    setProfile(cur);
+  }, []);
+
+  if (!profile) return null;
+
+  const hasPhotos = profile.photos && profile.photos.length > 0;
+  const primaryPhoto = profile.photos?.find(p => p.is_primary) || profile.photos?.[0];
+
+  // If user hasn't onboarded or has no data
+  if (!profile.first_name || !hasPhotos) {
+    return (
+      <ProtectedAppLayout>
+        <div className="max-w-2xl mx-auto px-4 py-16 text-center space-y-6">
+          <div className="w-20 h-20 bg-burgundy-50 border border-burgundy-200 text-burgundy-700 rounded-3xl flex items-center justify-center mx-auto shadow-sm">
+            <ImagePlus className="w-10 h-10" />
+          </div>
+
+          <div className="space-y-2">
+            <h1 className="font-editorial text-3xl font-bold text-charcoal-900">
+              Welcome to Mingle
+            </h1>
+            <p className="text-sm text-charcoal-600 max-w-md mx-auto">
+              Your profile is currently waiting for your authentic photos and personality prompts.
+            </p>
+          </div>
+
+          <Link
+            href="/onboarding"
+            className="inline-flex items-center gap-2 px-8 py-3.5 bg-burgundy-700 hover:bg-burgundy-800 text-white rounded-full text-xs font-semibold shadow-md transition-all"
+          >
+            <span>Start Onboarding & Upload Photos</span>
+            <ArrowRight className="w-4 h-4" />
+          </Link>
+        </div>
+      </ProtectedAppLayout>
+    );
+  }
 
   return (
     <ProtectedAppLayout>
@@ -26,13 +65,19 @@ export default function MyProfilePage() {
         {/* Profile Header Card */}
         <div className="bg-white rounded-4xl border border-burgundy-200/70 p-6 sm:p-8 shadow-sm flex flex-col sm:flex-row items-center sm:items-start justify-between gap-6">
           <div className="flex flex-col sm:flex-row items-center gap-6 text-center sm:text-left">
-            <div className="relative w-28 h-28 sm:w-32 sm:h-32 rounded-3xl overflow-hidden border-2 border-burgundy-200 shadow-md">
-              <Image
-                src={profile.photos[0]?.photo_url || "https://images.unsplash.com/photo-1539571696357-5a69c17a67c6?w=600"}
-                alt={profile.first_name}
-                fill
-                className="object-cover"
-              />
+            <div className="relative w-28 h-28 sm:w-32 sm:h-32 rounded-3xl overflow-hidden border-2 border-burgundy-200 shadow-md bg-charcoal-900">
+              {primaryPhoto ? (
+                <Image
+                  src={primaryPhoto.photo_url}
+                  alt={profile.first_name}
+                  fill
+                  className="object-cover"
+                />
+              ) : (
+                <div className="w-full h-full flex items-center justify-center text-charcoal-400">
+                  <ImagePlus className="w-8 h-8" />
+                </div>
+              )}
             </div>
 
             <div className="space-y-1.5">
@@ -45,19 +90,23 @@ export default function MyProfilePage() {
                 </span>
               </div>
 
-              <p className="text-xs text-charcoal-600 flex items-center justify-center sm:justify-start gap-1.5">
-                <MapPin className="w-3.5 h-3.5 text-burgundy-700" />
-                {profile.city}
-              </p>
+              {profile.city && (
+                <p className="text-xs text-charcoal-600 flex items-center justify-center sm:justify-start gap-1.5">
+                  <MapPin className="w-3.5 h-3.5 text-burgundy-700" />
+                  {profile.city}
+                </p>
+              )}
 
-              <p className="text-xs text-charcoal-600 flex items-center justify-center sm:justify-start gap-1.5">
-                <Briefcase className="w-3.5 h-3.5 text-burgundy-700" />
-                {profile.profession}
-              </p>
+              {profile.profession && (
+                <p className="text-xs text-charcoal-600 flex items-center justify-center sm:justify-start gap-1.5">
+                  <Briefcase className="w-3.5 h-3.5 text-burgundy-700" />
+                  {profile.profession}
+                </p>
+              )}
 
               <div className="pt-1">
                 <span className="inline-block px-3 py-1 rounded-full text-[10px] font-semibold bg-burgundy-50 text-burgundy-800 border border-burgundy-200">
-                  Seeking Long-Term Partnership
+                  {profile.relationship_intent ? profile.relationship_intent.replace("_", " ").toUpperCase() : "INTENTIONAL CONNECTIONS"}
                 </span>
               </div>
             </div>
@@ -74,51 +123,62 @@ export default function MyProfilePage() {
 
         {/* Gallery & Prompts Grid */}
         <div className="space-y-6">
-          <h2 className="text-xs uppercase tracking-wider font-semibold text-charcoal-700">
-            Public Card Layout
-          </h2>
+          <div className="flex items-center justify-between">
+            <h2 className="text-xs uppercase tracking-wider font-semibold text-charcoal-700">
+              Your Public Dating Card
+            </h2>
+            <span className="text-[11px] text-charcoal-500 font-medium">
+              {profile.photos?.length || 0} Gallery Photos Active
+            </span>
+          </div>
 
           {/* Primary Prompt */}
-          {profile.answers[0] && (
+          {profile.answers && profile.answers[0] && (
             <div className="bg-white p-6 rounded-3xl border border-burgundy-200/60 shadow-sm space-y-2">
               <p className="text-[11px] font-semibold text-burgundy-700 uppercase">Personality Prompt</p>
-              <h3 className="font-editorial text-lg font-bold text-charcoal-900">"{profile.answers[0].question}"</h3>
+              <h3 className="font-editorial text-lg font-bold text-charcoal-900">"{profile.answers[0].question || "My ideal Sunday looks like..."}"</h3>
               <p className="text-sm text-charcoal-700 leading-relaxed">{profile.answers[0].answer_text}</p>
             </div>
           )}
 
-          {/* Secondary Photo */}
-          {profile.photos[1] && (
-            <div className="relative h-80 w-full rounded-3xl overflow-hidden border border-burgundy-200/60 shadow-sm">
-              <Image
-                src={profile.photos[1].photo_url}
-                alt="Secondary Photo"
-                fill
-                className="object-cover"
-              />
-            </div>
-          )}
-
-          {/* Secondary Prompt */}
-          {profile.answers[1] && (
-            <div className="bg-white p-6 rounded-3xl border border-burgundy-200/60 shadow-sm space-y-2">
-              <p className="text-[11px] font-semibold text-burgundy-700 uppercase">Personality Prompt</p>
-              <h3 className="font-editorial text-lg font-bold text-charcoal-900">"{profile.answers[1].question}"</h3>
-              <p className="text-sm text-charcoal-700 leading-relaxed">{profile.answers[1].answer_text}</p>
-            </div>
-          )}
-
-          {/* Passions */}
-          <div className="bg-cream-50 p-6 rounded-3xl border border-burgundy-200/60 space-y-3">
-            <p className="text-[11px] font-semibold text-charcoal-600 uppercase">Selected Passions</p>
-            <div className="flex flex-wrap gap-2">
-              {profile.interests.map(i => (
-                <span key={i.id} className="px-3.5 py-1.5 rounded-full text-xs font-semibold bg-white border border-burgundy-200 text-charcoal-800">
-                  {i.name}
-                </span>
+          {/* Additional Photos from Gallery */}
+          {profile.photos && profile.photos.length > 1 && (
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              {profile.photos.slice(1).map((photo, idx) => (
+                <div key={photo.id || idx} className="relative h-80 rounded-3xl overflow-hidden border border-burgundy-200/60 shadow-sm bg-charcoal-900">
+                  <Image
+                    src={photo.photo_url}
+                    alt={`Gallery Photo ${idx + 2}`}
+                    fill
+                    className="object-cover"
+                  />
+                </div>
               ))}
             </div>
-          </div>
+          )}
+
+          {/* Secondary Prompts */}
+          {profile.answers && profile.answers.slice(1).map((ans, idx) => (
+            <div key={ans.id || idx} className="bg-white p-6 rounded-3xl border border-burgundy-200/60 shadow-sm space-y-2">
+              <p className="text-[11px] font-semibold text-burgundy-700 uppercase">Personality Prompt</p>
+              <h3 className="font-editorial text-lg font-bold text-charcoal-900">"{ans.question || "A random fact about me..."}"</h3>
+              <p className="text-sm text-charcoal-700 leading-relaxed">{ans.answer_text}</p>
+            </div>
+          ))}
+
+          {/* Passions */}
+          {profile.interests && profile.interests.length > 0 && (
+            <div className="bg-cream-50 p-6 rounded-3xl border border-burgundy-200/60 space-y-3">
+              <p className="text-[11px] font-semibold text-charcoal-600 uppercase">Selected Passions</p>
+              <div className="flex flex-wrap gap-2">
+                {profile.interests.map(i => (
+                  <span key={i.id} className="px-3.5 py-1.5 rounded-full text-xs font-semibold bg-white border border-burgundy-200 text-charcoal-800">
+                    {i.name}
+                  </span>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
       </div>
     </ProtectedAppLayout>

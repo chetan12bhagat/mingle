@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useRef } from "react";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
 import Link from "next/link";
@@ -20,32 +20,39 @@ import {
   Plus, 
   HelpCircle,
   Navigation,
-  Loader2 
+  Loader2,
+  ImagePlus,
+  ArrowLeftRight,
+  ChevronLeft,
+  ChevronRight
 } from "lucide-react";
-import { MOCK_PROMPTS, MOCK_INTERESTS, CURRENT_USER_MOCK } from "@/lib/supabase/mock-data";
+import { MOCK_PROMPTS, MOCK_INTERESTS } from "@/lib/supabase/mock-data";
 import { calculateAge } from "@/lib/utils";
 import { detectUserLocation } from "@/lib/location";
 import { dbService } from "@/lib/db-client";
+import { processGalleryFiles } from "@/lib/image-utils";
+import { Profile, RelationshipIntent, ModerationStatus } from "@/types";
 
 export default function OnboardingPage() {
   const router = useRouter();
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const [currentStep, setCurrentStep] = useState(1);
   const totalSteps = 8;
 
-  // Step 1: Account
-  const [firstName, setFirstName] = useState("Dev");
-  const [dateOfBirth, setDateOfBirth] = useState("1997-09-10");
-  const [phone, setPhone] = useState("+91 98765 43210");
+  // Step 1: Account (Clean empty initial state - no dummy data)
+  const [firstName, setFirstName] = useState("");
+  const [dateOfBirth, setDateOfBirth] = useState("");
+  const [phone, setPhone] = useState("");
 
-  // Step 2: Personal Details
-  const [gender, setGender] = useState("Man");
-  const [interestedIn, setInterestedIn] = useState<string[]>(["Woman"]);
-  const [city, setCity] = useState("Mumbai, Bandra");
-  const [profession, setProfession] = useState("Software Architect & Ceramicist");
-  const [education, setEducation] = useState("B.Tech Computer Science, IIT Bombay");
-  const [languages, setLanguages] = useState<string[]>(["English", "Hindi"]);
+  // Step 2: Personal Details (Clean empty initial state)
+  const [gender, setGender] = useState("Woman");
+  const [interestedIn, setInterestedIn] = useState<string[]>(["Man"]);
+  const [city, setCity] = useState("");
+  const [profession, setProfession] = useState("");
+  const [education, setEducation] = useState("");
+  const [languages, setLanguages] = useState<string[]>(["English"]);
   const [isLocatingCity, setIsLocatingCity] = useState(false);
-  const [userCoords, setUserCoords] = useState<{ lat: number; lon: number } | null>({ lat: 19.0596, lon: 72.8295 });
+  const [userCoords, setUserCoords] = useState<{ lat: number; lon: number } | null>(null);
 
   const handleAutoDetectCity = async () => {
     setIsLocatingCity(true);
@@ -63,78 +70,95 @@ export default function OnboardingPage() {
   };
 
   // Step 3: Relationship Intent & Visibility
-  const [relationshipIntent, setRelationshipIntent] = useState<string>("long_term");
+  const [relationshipIntent, setRelationshipIntent] = useState<RelationshipIntent>("long_term");
   const [showAge, setShowAge] = useState(true);
   const [showDistance, setShowDistance] = useState(true);
   const [showEducation, setShowEducation] = useState(true);
 
-  // Step 4: Photos (Up to 6)
-  const [photos, setPhotos] = useState<Array<{ id: string; url: string; isPrimary: boolean }>>([
-    {
-      id: "p1",
-      url: "https://images.unsplash.com/photo-1539571696357-5a69c17a67c6?auto=format&fit=crop&w=1200&q=80",
-      isPrimary: true,
-    },
-    {
-      id: "p2",
-      url: "https://images.unsplash.com/photo-1501196354995-cbb51c65aaea?auto=format&fit=crop&w=1200&q=80",
-      isPrimary: false,
-    },
-    {
-      id: "p3",
-      url: "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=1200&q=80",
-      isPrimary: false,
-    }
-  ]);
+  // Step 4: Photos (Starts completely empty - user picks from device gallery)
+  const [photos, setPhotos] = useState<Array<{ id: string; url: string; isPrimary: boolean }>>([]);
+  const [isProcessingPhotos, setIsProcessingPhotos] = useState(false);
 
-  // Step 5: Personality Prompts (3 selected)
+  // Step 5: Personality Prompts (3 prompts with blank answers for user's authentic voice)
   const [selectedPrompts, setSelectedPrompts] = useState<Array<{ promptId: string; question: string; answer: string }>>([
     {
       promptId: "p1",
       question: "My ideal Sunday looks like...",
-      answer: "Morning run along Marine Drive, espresso tasting, and throwing stoneware ceramics in my workshop."
+      answer: ""
     },
     {
       promptId: "p2",
       question: "The quickest way to my heart is...",
-      answer: "Sharing your favorite obscure music track and surprising me with a thoughtfully chosen dessert."
+      answer: ""
     },
     {
       promptId: "p5",
       question: "Together, we could...",
-      answer: "Explore architectural ruins across Rajasthan and cultivate a home sanctuary filled with books."
+      answer: ""
     }
   ]);
 
-  // Step 6: Interests
-  const [selectedInterests, setSelectedInterests] = useState<string[]>(["i1", "i3", "i8", "i6"]);
+  // Step 6: Interests (Starts empty for user's personal choice)
+  const [selectedInterests, setSelectedInterests] = useState<string[]>([]);
 
   // Step 7: Discovery Preferences
-  const [minAge, setMinAge] = useState(23);
-  const [maxAge, setMaxAge] = useState(32);
-  const [maxDistance, setMaxDistance] = useState(35);
-  const [preferredGenders, setPreferredGenders] = useState<string[]>(["Woman"]);
+  const [minAge, setMinAge] = useState(21);
+  const [maxAge, setMaxAge] = useState(35);
+  const [maxDistance, setMaxDistance] = useState(30);
+  const [preferredGenders, setPreferredGenders] = useState<string[]>(["Man"]);
 
   // Error handling
   const [stepError, setStepError] = useState<string | null>(null);
 
-  // Handlers for photos
-  const handleAddSamplePhoto = () => {
-    if (photos.length >= 6) return;
-    const sampleUrls = [
-      "https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?auto=format&fit=crop&w=1200&q=80",
-      "https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&w=1200&q=80",
-      "https://images.unsplash.com/photo-1492562080023-ab3db95bfbce?auto=format&fit=crop&w=1200&q=80"
-    ];
-    const newUrl = sampleUrls[photos.length % sampleUrls.length];
-    setPhotos([...photos, { id: `p_${Date.now()}`, url: newUrl, isPrimary: photos.length === 0 }]);
+  // Handlers for device gallery photos
+  const handleOpenGallery = () => {
+    fileInputRef.current?.click();
+  };
+
+  const handleFilesSelected = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = e.target.files;
+    if (!files || files.length === 0) return;
+
+    setIsProcessingPhotos(true);
+    setStepError(null);
+
+    try {
+      const { successful, errors } = await processGalleryFiles(files, 6, photos.length);
+      
+      if (errors.length > 0) {
+        setStepError(errors.join(" "));
+      }
+
+      if (successful.length > 0) {
+        const newItems = successful.map((item, idx) => ({
+          id: item.id,
+          url: item.dataUrl,
+          isPrimary: photos.length === 0 && idx === 0,
+        }));
+        setPhotos(prev => [...prev, ...newItems]);
+      }
+    } catch (err: any) {
+      setStepError(err.message || "Failed to load photos from your device.");
+    } finally {
+      setIsProcessingPhotos(false);
+      // Reset input value so same files can be re-selected if desired
+      if (fileInputRef.current) {
+        fileInputRef.current.value = "";
+      }
+    }
+  };
+
+  const handleReorderPhoto = (index: number, direction: "prev" | "next") => {
+    const targetIndex = direction === "prev" ? index - 1 : index + 1;
+    if (targetIndex < 0 || targetIndex >= photos.length) return;
+
+    const newPhotos = [...photos];
+    const [moved] = newPhotos.splice(index, 1);
+    newPhotos.splice(targetIndex, 0, moved);
+    setPhotos(newPhotos);
   };
 
   const handleDeletePhoto = (id: string) => {
-    if (photos.length <= 1) {
-      setStepError("You must keep at least 1 profile photograph.");
-      return;
-    }
     const updated = photos.filter(p => p.id !== id);
     if (!updated.some(p => p.isPrimary) && updated.length > 0) {
       updated[0].isPrimary = true;
@@ -151,8 +175,8 @@ export default function OnboardingPage() {
     setStepError(null);
 
     if (currentStep === 1) {
-      if (!firstName || !dateOfBirth) {
-        setStepError("Please provide your name and birth date.");
+      if (!firstName.trim() || !dateOfBirth) {
+        setStepError("Please provide your name and date of birth.");
         return;
       }
       const age = calculateAge(dateOfBirth);
@@ -160,10 +184,21 @@ export default function OnboardingPage() {
         setStepError("You must be at least 18 years of age to continue.");
         return;
       }
+      if (!phone.trim()) {
+        setStepError("Please provide your mobile phone number for verification.");
+        return;
+      }
     }
 
-    if (currentStep === 4 && photos.length < 2) {
-      setStepError("Please upload at least 2 profile photos for better match quality.");
+    if (currentStep === 2) {
+      if (!city.trim() || !profession.trim() || !education.trim()) {
+        setStepError("Please fill in your neighborhood/city, profession, and education.");
+        return;
+      }
+    }
+
+    if (currentStep === 4 && photos.length < 1) {
+      setStepError("Please upload at least 1 photo from your device gallery to represent yourself.");
       return;
     }
 
@@ -174,34 +209,68 @@ export default function OnboardingPage() {
       }
       for (const p of selectedPrompts) {
         if (!p.answer.trim()) {
-          setStepError("Please provide an answer for all 3 chosen prompts.");
+          setStepError("Please write an answer for all 3 chosen personality prompts.");
           return;
         }
       }
     }
 
     if (currentStep === 6 && selectedInterests.length < 3) {
-      setStepError("Please select at least 3 interests.");
+      setStepError("Please select at least 3 interests that spark your curiosity.");
       return;
     }
 
     if (currentStep < totalSteps) {
       setCurrentStep(currentStep + 1);
     } else {
-      // Publish profile
-      const userProfile = {
-        first_name: firstName,
-        age: calculateAge(dateOfBirth),
-        city,
-        profession,
-        education,
+      // Publish profile with real user data
+      const calculatedAge = calculateAge(dateOfBirth);
+      const userProfile: Profile = {
+        id: `usr_${Date.now()}`,
+        first_name: firstName.trim(),
+        age: calculatedAge,
+        date_of_birth: dateOfBirth,
+        city: city.trim(),
+        latitude: userCoords?.lat || 19.0596,
+        longitude: userCoords?.lon || 72.8295,
+        profession: profession.trim(),
+        education: education.trim(),
+        gender,
+        interested_in: interestedIn,
         relationship_intent: relationshipIntent,
-        photos,
-        answers: selectedPrompts,
-        interests: selectedInterests,
+        bio: `${profession.trim()} based in ${city.trim()}. Passionate about authentic connections.`,
+        photos: photos.map((p, idx) => ({
+          id: p.id,
+          profile_id: `usr_${Date.now()}`,
+          photo_url: p.url,
+          order_index: idx + 1,
+          is_primary: p.isPrimary,
+          moderation_status: "approved" as ModerationStatus,
+        })),
+        answers: selectedPrompts.map((sp) => ({
+          id: `ans_${Date.now()}_${sp.promptId}`,
+          profile_id: `usr_${Date.now()}`,
+          prompt_id: sp.promptId,
+          question: sp.question,
+          answer_text: sp.answer.trim()
+        })),
+        interests: selectedInterests.map(id => {
+          const found = MOCK_INTERESTS.find(i => i.id === id);
+          return {
+            id,
+            name: found?.name || id,
+            category: found?.category || "General"
+          };
+        }),
         is_onboarded: true,
+        visibility_settings: {
+          show_age: showAge,
+          show_distance: showDistance,
+          show_education: showEducation
+        }
       };
-      localStorage.setItem("mingle_user_profile", JSON.stringify(userProfile));
+
+      dbService.saveCurrentUser(userProfile);
       router.push("/discover");
     }
   };
@@ -416,7 +485,7 @@ export default function OnboardingPage() {
                   <button
                     key={item.id}
                     type="button"
-                    onClick={() => setRelationshipIntent(item.id)}
+                    onClick={() => setRelationshipIntent(item.id as RelationshipIntent)}
                     className={`w-full text-left p-4 rounded-2xl border transition-all flex items-center justify-between ${
                       relationshipIntent === item.id
                         ? "border-burgundy-700 bg-burgundy-50/50 shadow-sm"
@@ -458,66 +527,153 @@ export default function OnboardingPage() {
             </div>
           )}
 
-          {/* STEP 4: PROFILE PHOTOS */}
+          {/* STEP 4: PROFILE PHOTOS (DEVICE GALLERY ACCESS) */}
           {currentStep === 4 && (
             <div className="space-y-6 animate-in fade-in duration-300">
-              <div className="space-y-2">
-                <span className="text-xs uppercase font-semibold text-burgundy-700 tracking-wider">Step 4</span>
-                <h2 className="font-editorial text-3xl font-bold text-charcoal-900">Profile Photographs</h2>
-                <p className="text-xs text-charcoal-600">
-                  Upload up to 6 photos. Select your primary image. Photos of yourself in natural settings work best.
-                </p>
+              {/* Hidden HTML5 File Input for Native Gallery Access */}
+              <input
+                type="file"
+                ref={fileInputRef}
+                accept="image/png, image/jpeg, image/jpg, image/webp, image/heic"
+                multiple
+                onChange={handleFilesSelected}
+                className="hidden"
+              />
+
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div className="space-y-1">
+                  <span className="text-xs uppercase font-semibold text-burgundy-700 tracking-wider">Step 4</span>
+                  <h2 className="font-editorial text-3xl font-bold text-charcoal-900">Your Photo Gallery</h2>
+                  <p className="text-xs text-charcoal-600">
+                    Upload up to 6 authentic photos from your device gallery or camera roll.
+                  </p>
+                </div>
+
+                <div className="text-right">
+                  <span className="inline-block px-3 py-1 rounded-full text-xs font-bold bg-burgundy-50 text-burgundy-800 border border-burgundy-200">
+                    {photos.length} / 6 Photos
+                  </span>
+                </div>
               </div>
 
-              <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
-                {photos.map((photo, idx) => (
-                  <div key={photo.id} className="relative group rounded-2xl overflow-hidden aspect-[3/4] border border-burgundy-200">
-                    <Image
-                      src={photo.url}
-                      alt={`Photo ${idx + 1}`}
-                      fill
-                      className="object-cover"
-                    />
-                    {photo.isPrimary && (
-                      <span className="absolute top-2 left-2 bg-burgundy-700 text-white text-[10px] font-semibold px-2 py-0.5 rounded-full flex items-center gap-1">
-                        <Star className="w-3 h-3 fill-white" /> Primary
-                      </span>
-                    )}
-                    <div className="absolute inset-0 bg-charcoal-950/60 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-2">
-                      {!photo.isPrimary && (
-                        <button
-                          type="button"
-                          onClick={() => handleSetPrimary(photo.id)}
-                          className="p-1.5 bg-white text-charcoal-900 rounded-full hover:bg-cream-100 text-xs"
-                          title="Set as Primary"
-                        >
-                          <Star className="w-4 h-4" />
-                        </button>
+              {/* Gallery Trigger Dropzone */}
+              {photos.length < 6 && (
+                <div 
+                  onClick={handleOpenGallery}
+                  className="border-2 border-dashed border-burgundy-300 hover:border-burgundy-700 rounded-3xl p-6 sm:p-8 text-center cursor-pointer bg-cream-50 hover:bg-cream-100 transition-all group"
+                >
+                  <div className="max-w-xs mx-auto space-y-3">
+                    <div className="w-12 h-12 rounded-2xl bg-burgundy-100 text-burgundy-800 flex items-center justify-center mx-auto group-hover:scale-105 transition-transform">
+                      {isProcessingPhotos ? (
+                        <Loader2 className="w-6 h-6 animate-spin text-burgundy-700" />
+                      ) : (
+                        <ImagePlus className="w-6 h-6 text-burgundy-700" />
                       )}
-                      <button
-                        type="button"
-                        onClick={() => handleDeletePhoto(photo.id)}
-                        className="p-1.5 bg-red-600 text-white rounded-full hover:bg-red-700 text-xs"
-                        title="Delete photo"
-                      >
-                        <Trash2 className="w-4 h-4" />
-                      </button>
                     </div>
+                    <div>
+                      <p className="font-semibold text-sm text-charcoal-900">
+                        {isProcessingPhotos ? "Processing & Optimizing..." : "Select from Device Gallery"}
+                      </p>
+                      <p className="text-xs text-charcoal-500 mt-0.5">
+                        Choose high-resolution photos from your phone, laptop, or camera roll.
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      disabled={isProcessingPhotos}
+                      className="px-4 py-2 bg-burgundy-700 hover:bg-burgundy-800 text-white text-xs font-semibold rounded-full shadow-sm"
+                    >
+                      Browse Gallery
+                    </button>
                   </div>
-                ))}
+                </div>
+              )}
 
-                {photos.length < 6 && (
-                  <button
-                    type="button"
-                    onClick={handleAddSamplePhoto}
-                    className="border-2 border-dashed border-burgundy-300 hover:border-burgundy-700 rounded-2xl flex flex-col items-center justify-center p-4 text-center aspect-[3/4] bg-cream-50 hover:bg-cream-100 transition-all text-burgundy-700"
-                  >
-                    <Plus className="w-6 h-6 mb-1" />
-                    <span className="text-xs font-semibold">Add Photo</span>
-                    <span className="text-[10px] text-charcoal-500">({photos.length}/6)</span>
-                  </button>
-                )}
-              </div>
+              {/* Gallery Photos Grid */}
+              {photos.length > 0 && (
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
+                  {photos.map((photo, idx) => (
+                    <div key={photo.id} className="relative group rounded-3xl overflow-hidden aspect-[3/4] border-2 border-burgundy-200/80 shadow-sm bg-charcoal-900">
+                      <Image
+                        src={photo.url}
+                        alt={`Gallery Photo ${idx + 1}`}
+                        fill
+                        className="object-cover"
+                      />
+
+                      {/* Primary Badge */}
+                      {photo.isPrimary && (
+                        <span className="absolute top-2 left-2 bg-burgundy-700 text-white text-[10px] font-bold px-2.5 py-1 rounded-full flex items-center gap-1 shadow-md z-10">
+                          <Star className="w-3 h-3 fill-white" /> Primary
+                        </span>
+                      )}
+
+                      {/* Overlay Controls */}
+                      <div className="absolute inset-0 bg-charcoal-950/60 opacity-0 group-hover:opacity-100 transition-opacity flex flex-col justify-between p-3 z-10">
+                        <div className="flex justify-between items-center">
+                          {/* Reorder Left */}
+                          {idx > 0 ? (
+                            <button
+                              type="button"
+                              onClick={() => handleReorderPhoto(idx, "prev")}
+                              className="p-1.5 bg-white/90 hover:bg-white text-charcoal-900 rounded-full text-xs shadow-sm"
+                              title="Move left"
+                            >
+                              <ChevronLeft className="w-3.5 h-3.5" />
+                            </button>
+                          ) : <div />}
+
+                          {/* Reorder Right */}
+                          {idx < photos.length - 1 && (
+                            <button
+                              type="button"
+                              onClick={() => handleReorderPhoto(idx, "next")}
+                              className="p-1.5 bg-white/90 hover:bg-white text-charcoal-900 rounded-full text-xs shadow-sm"
+                              title="Move right"
+                            >
+                              <ChevronRight className="w-3.5 h-3.5" />
+                            </button>
+                          )}
+                        </div>
+
+                        <div className="flex items-center justify-center gap-2">
+                          {!photo.isPrimary && (
+                            <button
+                              type="button"
+                              onClick={() => handleSetPrimary(photo.id)}
+                              className="px-2.5 py-1.5 bg-white/95 hover:bg-white text-charcoal-900 rounded-full text-[11px] font-semibold flex items-center gap-1 shadow-sm"
+                              title="Set as Main Profile Picture"
+                            >
+                              <Star className="w-3 h-3 text-burgundy-700" />
+                              Make Primary
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => handleDeletePhoto(photo.id)}
+                            className="p-2 bg-red-600/90 hover:bg-red-600 text-white rounded-full text-xs shadow-sm"
+                            title="Delete photo"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+
+                  {photos.length < 6 && (
+                    <button
+                      type="button"
+                      onClick={handleOpenGallery}
+                      className="border-2 border-dashed border-burgundy-300 hover:border-burgundy-700 rounded-3xl flex flex-col items-center justify-center p-4 text-center aspect-[3/4] bg-cream-50 hover:bg-cream-100 transition-all text-burgundy-700"
+                    >
+                      <Plus className="w-6 h-6 mb-1" />
+                      <span className="text-xs font-semibold">Add More</span>
+                      <span className="text-[10px] text-charcoal-500">From Gallery</span>
+                    </button>
+                  )}
+                </div>
+              )}
             </div>
           )}
 

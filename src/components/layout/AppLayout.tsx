@@ -22,11 +22,13 @@ import { useState, useEffect } from "react";
 
 export function AppSidebar() {
   const pathname = usePathname();
-  const [likesCount, setLikesCount] = useState(2);
-  const [matchesCount, setMatchesCount] = useState(1);
-  const [unreadNotifs, setUnreadNotifs] = useState(1);
+  const [likesCount, setLikesCount] = useState(0);
+  const [matchesCount, setMatchesCount] = useState(0);
+  const [unreadNotifs, setUnreadNotifs] = useState(0);
+  const [userProfile, setUserProfile] = useState(() => dbService.getCurrentUser());
 
   useEffect(() => {
+    setUserProfile(dbService.getCurrentUser());
     setLikesCount(dbService.getIncomingLikes().length);
     setMatchesCount(dbService.getMatches().length);
     setUnreadNotifs(dbService.getNotifications().filter(n => !n.is_read).length);
@@ -119,12 +121,20 @@ export function AppSidebar() {
           href="/profile"
           className="flex items-center gap-3 p-2.5 rounded-2xl hover:bg-cream-200/60 transition-all"
         >
-          <div className="w-9 h-9 rounded-full bg-burgundy-100 border border-burgundy-300 flex items-center justify-center font-bold text-burgundy-800 text-xs">
-            D
+          <div className="w-9 h-9 rounded-full bg-burgundy-100 border border-burgundy-300 flex items-center justify-center font-bold text-burgundy-800 text-xs overflow-hidden">
+            {userProfile?.photos?.[0]?.photo_url ? (
+              <img src={userProfile.photos[0].photo_url} alt="Profile" className="w-full h-full object-cover" />
+            ) : (
+              userProfile?.first_name ? userProfile.first_name[0].toUpperCase() : "M"
+            )}
           </div>
           <div className="flex-1 min-w-0">
-            <p className="text-xs font-bold text-charcoal-900 truncate">Dev, 27</p>
-            <p className="text-[11px] text-charcoal-500 truncate">Mumbai • Free Member</p>
+            <p className="text-xs font-bold text-charcoal-900 truncate">
+              {userProfile?.first_name ? `${userProfile.first_name}${userProfile.age ? `, ${userProfile.age}` : ""}` : "My Profile"}
+            </p>
+            <p className="text-[11px] text-charcoal-500 truncate">
+              {userProfile?.city ? userProfile.city.split(",")[0] : "Set Location"} • Free Member
+            </p>
           </div>
         </Link>
 
@@ -142,9 +152,14 @@ export function AppSidebar() {
 
 export function AppRightSidebar() {
   const [limits, setLimits] = useState({ used: 1, total: 5, unlimited: false });
+  const [userCity, setUserCity] = useState("your location");
 
   useEffect(() => {
     setLimits(dbService.getDailyLikesRemaining());
+    const cur = dbService.getCurrentUser();
+    if (cur.city) {
+      setUserCity(cur.city.split(",")[0]);
+    }
   }, []);
 
   return (
@@ -192,7 +207,7 @@ export function AppRightSidebar() {
           </span>
         </div>
         <p className="text-[11px] text-charcoal-500 leading-snug">
-          Matches restricted around Bandra, Mumbai & neighboring hubs under 30 km.
+          Matches restricted around {userCity} & neighboring hubs under 30 km.
         </p>
         <Link
           href="/preferences"

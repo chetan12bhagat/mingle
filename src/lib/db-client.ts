@@ -17,108 +17,87 @@ import {
 } from "./supabase/mock-data";
 import { calculateDistance } from "./utils";
 
+export const CLEAN_EMPTY_USER: Profile = {
+  id: "usr_me",
+  first_name: "",
+  age: 0,
+  date_of_birth: "",
+  gender: "Woman",
+  interested_in: ["Man"],
+  city: "",
+  latitude: 19.0596,
+  longitude: 72.8295,
+  profession: "",
+  education: "",
+  bio: "",
+  photos: [],
+  answers: [],
+  interests: [],
+  is_onboarded: false,
+  relationship_intent: "long_term",
+};
+
 class MingleDataService {
   private profiles: Profile[] = [...MOCK_PROFILES];
-  private currentUser: Profile = { ...CURRENT_USER_MOCK };
-  private likes: LikeItem[] = [
-    {
-      id: "like_init_1",
-      sender_id: "usr_meera_02",
-      recipient_id: "usr_current_user",
-      target_type: "answer",
-      target_id: "ans_dev_1",
-      intro_message: "That sounds like the absolute dream Sunday! Do you have a favorite pottery studio?",
-      status: "pending",
-      created_at: new Date(Date.now() - 3600000 * 4).toISOString(),
-      sender_profile: MOCK_PROFILES[1],
-      target_preview: {
-        prompt_question: "My ideal Sunday looks like...",
-        prompt_answer: "Morning run by the sea, kneading ceramic clay, and a long phone call with family."
-      }
-    },
-    {
-      id: "like_init_2",
-      sender_id: "usr_ananya_04",
-      recipient_id: "usr_current_user",
-      target_type: "photo",
-      target_id: "pht_dev_1",
-      intro_message: "Love the warm aesthetic here. Where was this taken?",
-      status: "pending",
-      created_at: new Date(Date.now() - 3600000 * 18).toISOString(),
-      sender_profile: MOCK_PROFILES[3],
-      target_preview: {
-        photo_url: CURRENT_USER_MOCK.photos[0]?.photo_url
-      }
-    }
-  ];
+  private currentUser: Profile = { ...CLEAN_EMPTY_USER };
+  private likes: LikeItem[] = [];
+  private matches: MatchItem[] = [];
+  private messages: Record<string, Message[]> = {};
+  private notifications: NotificationItem[] = [];
+  private initialized: boolean = false;
 
-  private matches: MatchItem[] = [
-    {
-      id: "match_aarav_dev",
-      user1_id: "usr_aarav_01",
-      user2_id: "usr_current_user",
-      is_active: true,
-      created_at: new Date(Date.now() - 3600000 * 24 * 2).toISOString(),
-      matched_profile: MOCK_PROFILES[0],
-      conversation_id: "conv_aarav_dev",
-      last_message: {
-        content: "I'd love to check out that new exhibition with you this Saturday!",
-        created_at: new Date(Date.now() - 3600000 * 2).toISOString(),
-        is_read: true,
-        sender_id: "usr_aarav_01"
-      }
-    }
-  ];
+  constructor() {
+    this.initFromStorage();
+  }
 
-  private messages: Record<string, Message[]> = {
-    "conv_aarav_dev": [
-      {
-        id: "msg_1",
-        conversation_id: "conv_aarav_dev",
-        sender_id: "usr_current_user",
-        content: "Hey Aarav! Loved your note about brutalist architecture. Are you following the restoration of the Fort heritage precinct?",
-        is_read: true,
-        created_at: new Date(Date.now() - 3600000 * 24).toISOString()
-      },
-      {
-        id: "msg_2",
-        conversation_id: "conv_aarav_dev",
-        sender_id: "usr_aarav_01",
-        content: "Yes! The masonry work they did on the arcades is stellar. Very few people notice those details.",
-        is_read: true,
-        created_at: new Date(Date.now() - 3600000 * 12).toISOString()
-      },
-      {
-        id: "msg_3",
-        conversation_id: "conv_aarav_dev",
-        sender_id: "usr_aarav_01",
-        content: "I'd love to check out that new exhibition with you this Saturday!",
-        is_read: true,
-        created_at: new Date(Date.now() - 3600000 * 2).toISOString()
+  public initFromStorage(): void {
+    if (typeof window === "undefined" || this.initialized) return;
+    try {
+      const storedUser = localStorage.getItem("mingle_user_profile");
+      if (storedUser) {
+        this.currentUser = JSON.parse(storedUser);
       }
-    ]
-  };
-
-  private notifications: NotificationItem[] = [
-    {
-      id: "notif_1",
-      recipient_id: "usr_current_user",
-      type: "like_received",
-      title: "New thoughtful like",
-      body: "Meera left a comment on your personality prompt.",
-      is_read: false,
-      created_at: new Date(Date.now() - 3600000 * 4).toISOString()
-    },
-    {
-      id: "notif_2",
-      recipient_id: "usr_current_user",
-      type: "match_created",
-      title: "It's a mutual match!",
-      body: "You and Aarav connected. Start your conversation.",
-      is_read: true,
-      created_at: new Date(Date.now() - 3600000 * 24 * 2).toISOString()
+      const storedLikes = localStorage.getItem("mingle_user_likes");
+      if (storedLikes) {
+        this.likes = JSON.parse(storedLikes);
+      }
+      const storedMatches = localStorage.getItem("mingle_user_matches");
+      if (storedMatches) {
+        this.matches = JSON.parse(storedMatches);
+      }
+      const storedMessages = localStorage.getItem("mingle_user_messages");
+      if (storedMessages) {
+        this.messages = JSON.parse(storedMessages);
+      }
+      this.initialized = true;
+    } catch {
+      // Storage unavailable or disabled
     }
-  ];
+  }
+
+  private persist(): void {
+    if (typeof window === "undefined") return;
+    try {
+      localStorage.setItem("mingle_user_profile", JSON.stringify(this.currentUser));
+      localStorage.setItem("mingle_user_likes", JSON.stringify(this.likes));
+      localStorage.setItem("mingle_user_matches", JSON.stringify(this.matches));
+      localStorage.setItem("mingle_user_messages", JSON.stringify(this.messages));
+    } catch {
+      // Ignore storage errors
+    }
+  }
+
+  public saveCurrentUser(profile: Profile): Profile {
+    this.currentUser = { ...profile, is_onboarded: true };
+    this.persist();
+    return this.currentUser;
+  }
+
+  public updateUserPhotos(photos: any[]): Profile {
+    this.currentUser.photos = photos;
+    this.persist();
+    return this.currentUser;
+  }
 
   private currentTier: SubscriptionTier = "free";
   private dailyLikesUsedToday: number = 1;
@@ -279,6 +258,7 @@ class MingleDataService {
       sender_profile: this.currentUser
     };
     this.likes.push(newLike);
+    this.persist();
 
     return { success: true, isMatch: false, message: `Your like and note were sent to ${targetProfile.first_name}.` };
   }
@@ -323,7 +303,26 @@ class MingleDataService {
       };
     }
 
+    this.persist();
     return newMsg;
+  }
+
+  public resetToCleanState(): void {
+    this.currentUser = { ...CLEAN_EMPTY_USER };
+    this.likes = [];
+    this.matches = [];
+    this.messages = {};
+    this.notifications = [];
+    if (typeof window !== "undefined") {
+      try {
+        localStorage.removeItem("mingle_user_profile");
+        localStorage.removeItem("mingle_user_likes");
+        localStorage.removeItem("mingle_user_matches");
+        localStorage.removeItem("mingle_user_messages");
+      } catch {
+        // Ignore
+      }
+    }
   }
 
   // 5. SUBSCRIPTION & LIMITS
