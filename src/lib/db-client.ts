@@ -125,6 +125,19 @@ class MingleDataService {
   private reports: ModerationReport[] = [];
 
   // 1. DISCOVERY & LOCATION-SPECIFIC FILTERING (30 km default)
+  public getCurrentUser(): Profile {
+    return this.currentUser;
+  }
+
+  public updateCurrentUserLocation(latitude: number, longitude: number, city?: string): Profile {
+    this.currentUser.latitude = latitude;
+    this.currentUser.longitude = longitude;
+    if (city) {
+      this.currentUser.city = city;
+    }
+    return this.currentUser;
+  }
+
   public getDiscoverProfiles(filters?: { 
     minAge?: number; 
     maxAge?: number; 
@@ -132,9 +145,11 @@ class MingleDataService {
     city?: string;
     maxDistanceKm?: number;
     strictRadius?: boolean;
+    userLat?: number;
+    userLon?: number;
   }): Profile[] {
-    const userLat = this.currentUser.latitude ?? 19.0596;
-    const userLon = this.currentUser.longitude ?? 72.8295;
+    const userLat = filters?.userLat ?? this.currentUser.latitude ?? 19.0596;
+    const userLon = filters?.userLon ?? this.currentUser.longitude ?? 72.8295;
     const maxRadius = filters?.maxDistanceKm ?? 30;
     const isStrict = filters?.strictRadius ?? true;
 

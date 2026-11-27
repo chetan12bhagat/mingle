@@ -7,6 +7,7 @@ import ProtectedAppLayout from "@/components/layout/DashboardShell";
 import { dbService } from "@/lib/db-client";
 import { Profile, ProfilePhoto, ProfileAnswer } from "@/types";
 import { formatDistance } from "@/lib/utils";
+import { detectUserLocation, DetectedLocation } from "@/lib/location";
 import { 
   Heart, 
   X, 
@@ -20,7 +21,9 @@ import {
   Flag, 
   CheckCircle2, 
   Send,
-  AlertCircle
+  AlertCircle,
+  Navigation,
+  Loader2
 } from "lucide-react";
 import confetti from "canvas-confetti";
 
@@ -34,6 +37,11 @@ export default function DiscoverPage() {
     strictRadius: true 
   });
   const [showFilterModal, setShowFilterModal] = useState(false);
+
+  // Auto-detect location state
+  const [userLocation, setUserLocation] = useState<DetectedLocation | null>(null);
+  const [isLocating, setIsLocating] = useState(false);
+  const [locationToast, setLocationToast] = useState<{ type: "success" | "error"; message: string } | null>(null);
 
   // Like modal state
   const [likeTarget, setLikeTarget] = useState<{
@@ -53,6 +61,14 @@ export default function DiscoverPage() {
   const [reportSubmitted, setReportSubmitted] = useState(false);
 
   useEffect(() => {
+    const cur = dbService.getCurrentUser();
+    if (cur.latitude && cur.longitude) {
+      setUserLocation({
+        latitude: cur.latitude,
+        longitude: cur.longitude,
+        city: cur.city || "Mumbai, Bandra West"
+      });
+    }
     loadProfiles();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeFilter]);
@@ -61,6 +77,31 @@ export default function DiscoverPage() {
     const list = dbService.getDiscoverProfiles(activeFilter);
     setProfiles(list);
     setCurrentIndex(0);
+  };
+
+  const handleAutoDetectLocation = async () => {
+    setIsLocating(true);
+    setLocationToast(null);
+    try {
+      const loc = await detectUserLocation();
+      dbService.updateCurrentUserLocation(loc.latitude, loc.longitude, loc.city);
+      setUserLocation(loc);
+      setLocationToast({
+        type: "success",
+        message: `Location detected: ${loc.city}. Matches updated to your current 30 km radius!`
+      });
+      loadProfiles();
+    } catch (err: any) {
+      setLocationToast({
+        type: "error",
+        message: err.message || "Failed to auto-detect location. Please check browser permissions."
+      });
+    } finally {
+      setIsLocating(false);
+      setTimeout(() => {
+        setLocationToast(null);
+      }, 5000);
+    }
   };
 
   const currentProfile = profiles[currentIndex];
@@ -138,12 +179,12 @@ export default function DiscoverPage() {
     <ProtectedAppLayout>
       <div className="max-w-2xl mx-auto px-4 py-8">
         {/* Top Discovery Action Bar */}
-        <div className="flex items-center justify-between mb-6">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
           <div>
             <h1 className="font-editorial text-2xl sm:text-3xl font-bold text-charcoal-900">
               Discover
             </h1>
-            <div className="flex items-center gap-2 mt-1">
+            <div className="flex flex-wrap items-center gap-2 mt-1">
               <span className="inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full text-[11px] font-semibold bg-burgundy-50 text-burgundy-800 border border-burgundy-200">
                 <MapPin className="w-3.5 h-3.5 text-burgundy-700" />
                 {activeFilter.strictRadius ? `Within ${activeFilter.maxDistanceKm} km` : "Expanded Radius"}
@@ -154,14 +195,53 @@ export default function DiscoverPage() {
             </div>
           </div>
 
-          <button
-            onClick={() => setShowFilterModal(true)}
-            className="flex items-center gap-2 px-4 py-2 bg-white hover:bg-cream-100 border border-burgundy-200/60 rounded-full text-xs font-semibold text-charcoal-800 shadow-sm transition-all"
-          >
-            <SlidersHorizontal className="w-3.5 h-3.5 text-burgundy-700" />
-            <span>Filters</span>
-          </button>
+          <div className="flex items-center gap-2">
+            <button
+              onClick={handleAutoDetectLocation}
+              disabled={isLocating}
+              title="Auto-detect current location"
+              className="flex items-center gap-1.5 px-3.5 py-2 bg-white hover:bg-cream-100 border border-burgundy-200/80 rounded-full text-xs font-semibold text-charcoal-800 shadow-sm transition-all disabled:opacity-50"
+            >
+              {isLocating ? (
+                <>
+                  <Loader2 className="w-3.5 h-3.5 animate-spin text-burgundy-700" />
+                  <span>Locating...</span>
+                </>
+              ) : (
+                <>
+                  <Navigation className="w-3.5 h-3.5 text-burgundy-700" />
+                  <span className="truncate max-w-[130px] sm:max-w-none">
+                    {userLocation ? userLocation.city : "Auto-Detect"}
+                  </span>
+                </>
+              )}
+            </button>
+
+            <button
+              onClick={() => setShowFilterModal(true)}
+              className="flex items-center gap-2 px-4 py-2 bg-white hover:bg-cream-100 border border-burgundy-200/60 rounded-full text-xs font-semibold text-charcoal-800 shadow-sm transition-all"
+            >
+              <SlidersHorizontal className="w-3.5 h-3.5 text-burgundy-700" />
+              <span>Filters</span>
+            </button>
+          </div>
         </div>
+
+        {/* Location Detection Toast Notification */}
+        {locationToast && (
+          <div className={`mb-6 p-3.5 rounded-2xl border text-xs font-medium flex items-center gap-2.5 animate-in fade-in duration-200 ${
+            locationToast.type === "success" 
+              ? "bg-green-50 border-green-200 text-green-900" 
+              : "bg-amber-50 border-amber-200 text-amber-900"
+          }`}>
+            {locationToast.type === "success" ? (
+              <CheckCircle2 className="w-4 h-4 text-green-600 shrink-0" />
+            ) : (
+              <AlertCircle className="w-4 h-4 text-amber-600 shrink-0" />
+            )}
+            <span>{locationToast.message}</span>
+          </div>
+        )}
 
         {/* FEED / CARD VIEW */}
         {currentProfile ? (
@@ -665,6 +745,27 @@ export default function DiscoverPage() {
                     <option value="life_partner">Life Partner / Marriage</option>
                     <option value="dating">Dating with Intent</option>
                   </select>
+                </div>
+
+                {/* Auto-detect Location in Filter */}
+                <div className="p-3 bg-burgundy-50/50 rounded-2xl border border-burgundy-200/70 flex items-center justify-between">
+                  <div>
+                    <p className="text-xs font-bold text-charcoal-900 flex items-center gap-1.5">
+                      <Navigation className="w-3.5 h-3.5 text-burgundy-700" />
+                      Current Location
+                    </p>
+                    <p className="text-[11px] text-charcoal-600 mt-0.5">
+                      {userLocation ? userLocation.city : "Mumbai, Bandra West"}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={handleAutoDetectLocation}
+                    disabled={isLocating}
+                    className="px-3 py-1.5 bg-burgundy-700 hover:bg-burgundy-800 text-white rounded-xl text-xs font-semibold shadow-sm transition-all disabled:opacity-50"
+                  >
+                    {isLocating ? "Locating..." : "Auto-Detect"}
+                  </button>
                 </div>
 
                 <div>

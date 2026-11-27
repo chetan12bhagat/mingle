@@ -18,10 +18,14 @@ import {
   Eye, 
   User, 
   Plus, 
-  HelpCircle 
+  HelpCircle,
+  Navigation,
+  Loader2 
 } from "lucide-react";
 import { MOCK_PROMPTS, MOCK_INTERESTS, CURRENT_USER_MOCK } from "@/lib/supabase/mock-data";
 import { calculateAge } from "@/lib/utils";
+import { detectUserLocation } from "@/lib/location";
+import { dbService } from "@/lib/db-client";
 
 export default function OnboardingPage() {
   const router = useRouter();
@@ -40,6 +44,23 @@ export default function OnboardingPage() {
   const [profession, setProfession] = useState("Software Architect & Ceramicist");
   const [education, setEducation] = useState("B.Tech Computer Science, IIT Bombay");
   const [languages, setLanguages] = useState<string[]>(["English", "Hindi"]);
+  const [isLocatingCity, setIsLocatingCity] = useState(false);
+  const [userCoords, setUserCoords] = useState<{ lat: number; lon: number } | null>({ lat: 19.0596, lon: 72.8295 });
+
+  const handleAutoDetectCity = async () => {
+    setIsLocatingCity(true);
+    setStepError(null);
+    try {
+      const loc = await detectUserLocation();
+      setCity(loc.city);
+      setUserCoords({ lat: loc.latitude, lon: loc.longitude });
+      dbService.updateCurrentUserLocation(loc.latitude, loc.longitude, loc.city);
+    } catch (err: any) {
+      setStepError(err.message || "Unable to auto-detect location. Please enter your neighborhood manually.");
+    } finally {
+      setIsLocatingCity(false);
+    }
+  };
 
   // Step 3: Relationship Intent & Visibility
   const [relationshipIntent, setRelationshipIntent] = useState<string>("long_term");
@@ -315,7 +336,27 @@ export default function OnboardingPage() {
                 </div>
 
                 <div className="sm:col-span-2">
-                  <label className="block text-xs font-semibold uppercase text-charcoal-700 mb-1">Neighborhood & City</label>
+                  <div className="flex items-center justify-between mb-1">
+                    <label className="block text-xs font-semibold uppercase text-charcoal-700">Neighborhood & City</label>
+                    <button
+                      type="button"
+                      onClick={handleAutoDetectCity}
+                      disabled={isLocatingCity}
+                      className="inline-flex items-center gap-1 text-[11px] font-semibold text-burgundy-700 hover:text-burgundy-900 transition-colors disabled:opacity-50"
+                    >
+                      {isLocatingCity ? (
+                        <>
+                          <Loader2 className="w-3 h-3 animate-spin" />
+                          <span>Detecting GPS...</span>
+                        </>
+                      ) : (
+                        <>
+                          <Navigation className="w-3 h-3" />
+                          <span>Auto-Detect Location</span>
+                        </>
+                      )}
+                    </button>
+                  </div>
                   <input
                     type="text"
                     value={city}
@@ -323,6 +364,11 @@ export default function OnboardingPage() {
                     placeholder="e.g. Bandra West, Mumbai"
                     className="w-full px-4 py-3 bg-cream-50 border border-burgundy-200 rounded-2xl text-sm"
                   />
+                  {userCoords && (
+                    <p className="text-[10px] text-charcoal-500 mt-1">
+                      Coordinates linked for 30 km radius matching
+                    </p>
+                  )}
                 </div>
 
                 <div>
