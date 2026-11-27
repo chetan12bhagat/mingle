@@ -1,0 +1,637 @@
+"use client";
+
+import { useState, useEffect } from "react";
+import Image from "next/image";
+import Link from "next/link";
+import ProtectedAppLayout from "@/components/layout/DashboardShell";
+import { dbService } from "@/lib/db-client";
+import { Profile, ProfilePhoto, ProfileAnswer } from "@/types";
+import { 
+  Heart, 
+  X, 
+  MessageSquare, 
+  ShieldCheck, 
+  Sparkles, 
+  SlidersHorizontal, 
+  MapPin, 
+  Briefcase, 
+  GraduationCap, 
+  Flag, 
+  CheckCircle2, 
+  Send,
+  AlertCircle
+} from "lucide-react";
+import confetti from "canvas-confetti";
+
+export default function DiscoverPage() {
+  const [profiles, setProfiles] = useState<Profile[]>([]);
+  const [currentIndex, setCurrentIndex] = useState(0);
+  const [activeFilter, setActiveFilter] = useState({ intent: "all", city: "" });
+  const [showFilterModal, setShowFilterModal] = useState(false);
+
+  // Like modal state
+  const [likeTarget, setLikeTarget] = useState<{
+    profile: Profile;
+    targetType: "photo" | "answer" | "profile";
+    targetId?: string;
+    targetTitle: string;
+    targetContent: string;
+    targetImage?: string;
+  } | null>(null);
+  const [introComment, setIntroComment] = useState("");
+  const [likeStatusMessage, setLikeStatusMessage] = useState<string | null>(null);
+
+  // Report modal state
+  const [reportingProfile, setReportingProfile] = useState<Profile | null>(null);
+  const [reportReason, setReportReason] = useState("Inappropriate behavior or content");
+  const [reportSubmitted, setReportSubmitted] = useState(false);
+
+  useEffect(() => {
+    loadProfiles();
+  }, [activeFilter]);
+
+  const loadProfiles = () => {
+    const list = dbService.getDiscoverProfiles(activeFilter);
+    setProfiles(list);
+    setCurrentIndex(0);
+  };
+
+  const currentProfile = profiles[currentIndex];
+
+  const handlePass = () => {
+    if (currentIndex < profiles.length - 1) {
+      setCurrentIndex(currentIndex + 1);
+    } else {
+      setCurrentIndex(profiles.length);
+    }
+  };
+
+  const handleOpenLikeModal = (
+    targetType: "photo" | "answer" | "profile",
+    targetId: string | undefined,
+    targetTitle: string,
+    targetContent: string,
+    targetImage?: string
+  ) => {
+    if (!currentProfile) return;
+    setLikeTarget({
+      profile: currentProfile,
+      targetType,
+      targetId,
+      targetTitle,
+      targetContent,
+      targetImage,
+    });
+    setIntroComment("");
+    setLikeStatusMessage(null);
+  };
+
+  const handleSubmitLike = () => {
+    if (!likeTarget) return;
+
+    const result = dbService.sendLike(
+      likeTarget.profile.id,
+      likeTarget.targetType,
+      likeTarget.targetId,
+      introComment.trim() || undefined
+    );
+
+    if (result.success) {
+      if (result.isMatch) {
+        // Trigger celebratory confetti!
+        confetti({
+          particleCount: 80,
+          spread: 70,
+          origin: { y: 0.6 }
+        });
+      }
+
+      setLikeStatusMessage(result.message);
+      setTimeout(() => {
+        setLikeTarget(null);
+        handlePass();
+      }, 1400);
+    } else {
+      setLikeStatusMessage(result.message);
+    }
+  };
+
+  const handleSubmitReport = () => {
+    if (!reportingProfile) return;
+    dbService.submitReport(reportingProfile.id, reportReason);
+    setReportSubmitted(true);
+    setTimeout(() => {
+      setReportingProfile(null);
+      setReportSubmitted(false);
+      handlePass();
+    }, 1500);
+  };
+
+  return (
+    <ProtectedAppLayout>
+      <div className="max-w-2xl mx-auto px-4 py-8">
+        {/* Top Discovery Action Bar */}
+        <div className="flex items-center justify-between mb-6">
+          <div>
+            <h1 className="font-editorial text-2xl sm:text-3xl font-bold text-charcoal-900">
+              Discover
+            </h1>
+            <p className="text-xs text-charcoal-600">
+              Double-tap photos or prompt responses to send intentional likes.
+            </p>
+          </div>
+
+          <button
+            onClick={() => setShowFilterModal(true)}
+            className="flex items-center gap-2 px-4 py-2 bg-white hover:bg-cream-100 border border-burgundy-200/60 rounded-full text-xs font-semibold text-charcoal-800 shadow-sm transition-all"
+          >
+            <SlidersHorizontal className="w-3.5 h-3.5 text-burgundy-700" />
+            <span>Filters</span>
+          </button>
+        </div>
+
+        {/* FEED / CARD VIEW */}
+        {currentProfile ? (
+          <div className="space-y-6 animate-in fade-in slide-in-from-bottom-2 duration-300">
+            {/* Compatibility Insight Banner */}
+            {currentProfile.shared_reasons && currentProfile.shared_reasons.length > 0 && (
+              <div className="flex items-center gap-2 p-3 bg-burgundy-50 border border-burgundy-200/70 text-burgundy-800 rounded-2xl text-xs">
+                <Sparkles className="w-4 h-4 text-burgundy-700 shrink-0" />
+                <span className="font-semibold">{currentProfile.shared_reasons.join(" • ")}</span>
+              </div>
+            )}
+
+            {/* 1. Primary Photo Card */}
+            <div className="relative rounded-4xl overflow-hidden shadow-editorial border border-burgundy-200/60 bg-white">
+              <div className="relative h-[480px] sm:h-[540px] w-full">
+                <Image
+                  src={currentProfile.photos[0]?.photo_url || "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=1200"}
+                  alt={currentProfile.first_name}
+                  fill
+                  priority
+                  className="object-cover"
+                />
+                <div className="absolute inset-0 bg-gradient-to-t from-charcoal-950/85 via-charcoal-950/20 to-transparent" />
+
+                {/* Profile Header Details */}
+                <div className="absolute bottom-6 left-6 right-6 text-white space-y-2">
+                  <div className="flex items-center gap-2.5">
+                    <h2 className="font-editorial text-3xl sm:text-4xl font-bold">
+                      {currentProfile.first_name}
+                    </h2>
+                    <span className="text-2xl font-light text-rose-200">
+                      {currentProfile.age}
+                    </span>
+                    <span className="p-1 rounded-full bg-white/20 backdrop-blur-md text-white" title="Verified Profile">
+                      <ShieldCheck className="w-4 h-4 text-rose-soft" />
+                    </span>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-rose-100/90 font-medium">
+                    {currentProfile.profession && (
+                      <span className="flex items-center gap-1.5">
+                        <Briefcase className="w-3.5 h-3.5" />
+                        {currentProfile.profession}
+                      </span>
+                    )}
+                    {currentProfile.city && (
+                      <span className="flex items-center gap-1.5">
+                        <MapPin className="w-3.5 h-3.5" />
+                        {currentProfile.city}
+                      </span>
+                    )}
+                    {currentProfile.education && (
+                      <span className="flex items-center gap-1.5">
+                        <GraduationCap className="w-3.5 h-3.5" />
+                        {currentProfile.education}
+                      </span>
+                    )}
+                  </div>
+                </div>
+
+                {/* Like Button on Photo */}
+                <button
+                  onClick={() =>
+                    handleOpenLikeModal(
+                      "photo",
+                      currentProfile.photos[0]?.id,
+                      `Photo of ${currentProfile.first_name}`,
+                      "Primary Portrait",
+                      currentProfile.photos[0]?.photo_url
+                    )
+                  }
+                  className="absolute bottom-6 right-6 w-12 h-12 rounded-full bg-white/90 hover:bg-white text-burgundy-700 shadow-xl flex items-center justify-center transition-transform hover:scale-110 active:scale-95"
+                  title="Like this photo"
+                >
+                  <Heart className="w-6 h-6 fill-burgundy-700" />
+                </button>
+              </div>
+            </div>
+
+            {/* 2. First Personality Prompt Card */}
+            {currentProfile.answers[0] && (
+              <div className="bg-white p-6 sm:p-8 rounded-4xl border border-burgundy-200/60 shadow-sm relative group hover:shadow-editorial transition-all">
+                <span className="text-[11px] uppercase tracking-wider font-semibold text-burgundy-700 block mb-1">
+                  Personality Prompt
+                </span>
+                <h3 className="font-editorial text-lg sm:text-xl font-bold text-charcoal-900 mb-3">
+                  "{currentProfile.answers[0].question}"
+                </h3>
+                <p className="text-sm sm:text-base text-charcoal-700 leading-relaxed font-sans">
+                  {currentProfile.answers[0].answer_text}
+                </p>
+
+                <button
+                  onClick={() =>
+                    handleOpenLikeModal(
+                      "answer",
+                      currentProfile.answers[0].id,
+                      currentProfile.answers[0].question || "Prompt Answer",
+                      currentProfile.answers[0].answer_text
+                    )
+                  }
+                  className="mt-4 inline-flex items-center gap-2 px-4 py-2 rounded-full bg-burgundy-50 hover:bg-burgundy-100 text-burgundy-800 text-xs font-semibold transition-all"
+                >
+                  <Heart className="w-4 h-4 fill-burgundy-700 text-burgundy-700" />
+                  Like this answer
+                </button>
+              </div>
+            )}
+
+            {/* 3. Secondary Photo */}
+            {currentProfile.photos[1] && (
+              <div className="relative rounded-4xl overflow-hidden shadow-editorial border border-burgundy-200/60 bg-white">
+                <div className="relative h-[420px] sm:h-[480px] w-full">
+                  <Image
+                    src={currentProfile.photos[1].photo_url}
+                    alt={`${currentProfile.first_name} photo 2`}
+                    fill
+                    className="object-cover"
+                  />
+                  <button
+                    onClick={() =>
+                      handleOpenLikeModal(
+                        "photo",
+                        currentProfile.photos[1].id,
+                        `Photo of ${currentProfile.first_name}`,
+                        "Secondary Photo",
+                        currentProfile.photos[1].photo_url
+                      )
+                    }
+                    className="absolute bottom-6 right-6 w-12 h-12 rounded-full bg-white/90 hover:bg-white text-burgundy-700 shadow-xl flex items-center justify-center transition-transform hover:scale-110 active:scale-95"
+                    title="Like this photo"
+                  >
+                    <Heart className="w-6 h-6 fill-burgundy-700" />
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {/* 4. Second Personality Prompt Card */}
+            {currentProfile.answers[1] && (
+              <div className="bg-white p-6 sm:p-8 rounded-4xl border border-burgundy-200/60 shadow-sm relative group hover:shadow-editorial transition-all">
+                <span className="text-[11px] uppercase tracking-wider font-semibold text-burgundy-700 block mb-1">
+                  Personality Prompt
+                </span>
+                <h3 className="font-editorial text-lg sm:text-xl font-bold text-charcoal-900 mb-3">
+                  "{currentProfile.answers[1].question}"
+                </h3>
+                <p className="text-sm sm:text-base text-charcoal-700 leading-relaxed font-sans">
+                  {currentProfile.answers[1].answer_text}
+                </p>
+
+                <button
+                  onClick={() =>
+                    handleOpenLikeModal(
+                      "answer",
+                      currentProfile.answers[1].id,
+                      currentProfile.answers[1].question || "Prompt Answer",
+                      currentProfile.answers[1].answer_text
+                    )
+                  }
+                  className="mt-4 inline-flex items-center gap-2 px-4 py-2 rounded-full bg-burgundy-50 hover:bg-burgundy-100 text-burgundy-800 text-xs font-semibold transition-all"
+                >
+                  <Heart className="w-4 h-4 fill-burgundy-700 text-burgundy-700" />
+                  Like this answer
+                </button>
+              </div>
+            )}
+
+            {/* 5. Core Passions / Interests Chips */}
+            {currentProfile.interests && currentProfile.interests.length > 0 && (
+              <div className="bg-cream-50 p-6 rounded-4xl border border-burgundy-200/50 space-y-3">
+                <span className="text-[11px] uppercase tracking-wider font-semibold text-charcoal-600 block">
+                  Core Passions & Hobbies
+                </span>
+                <div className="flex flex-wrap gap-2">
+                  {currentProfile.interests.map((interest) => (
+                    <span
+                      key={interest.id}
+                      className="px-3.5 py-1.5 rounded-full text-xs font-semibold bg-white border border-burgundy-200 text-charcoal-800 shadow-sm"
+                    >
+                      {interest.name}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* 6. Third Prompt & Photo if present */}
+            {currentProfile.answers[2] && (
+              <div className="bg-white p-6 sm:p-8 rounded-4xl border border-burgundy-200/60 shadow-sm relative group hover:shadow-editorial transition-all">
+                <span className="text-[11px] uppercase tracking-wider font-semibold text-burgundy-700 block mb-1">
+                  Personality Prompt
+                </span>
+                <h3 className="font-editorial text-lg sm:text-xl font-bold text-charcoal-900 mb-3">
+                  "{currentProfile.answers[2].question}"
+                </h3>
+                <p className="text-sm sm:text-base text-charcoal-700 leading-relaxed font-sans">
+                  {currentProfile.answers[2].answer_text}
+                </p>
+
+                <button
+                  onClick={() =>
+                    handleOpenLikeModal(
+                      "answer",
+                      currentProfile.answers[2].id,
+                      currentProfile.answers[2].question || "Prompt Answer",
+                      currentProfile.answers[2].answer_text
+                    )
+                  }
+                  className="mt-4 inline-flex items-center gap-2 px-4 py-2 rounded-full bg-burgundy-50 hover:bg-burgundy-100 text-burgundy-800 text-xs font-semibold transition-all"
+                >
+                  <Heart className="w-4 h-4 fill-burgundy-700 text-burgundy-700" />
+                  Like this answer
+                </button>
+              </div>
+            )}
+
+            {/* Bottom Floating Action Bar: Pass or Report */}
+            <div className="sticky bottom-6 z-40 bg-white/90 backdrop-blur-md p-3 rounded-full border border-burgundy-200 shadow-2xl flex items-center justify-between max-w-sm mx-auto">
+              <button
+                onClick={() => setReportingProfile(currentProfile)}
+                className="w-11 h-11 rounded-full hover:bg-red-50 text-charcoal-400 hover:text-red-600 flex items-center justify-center transition-colors"
+                title="Report or Block"
+              >
+                <Flag className="w-4 h-4" />
+              </button>
+
+              <button
+                onClick={handlePass}
+                className="flex items-center gap-2 px-6 py-2.5 rounded-full bg-cream-200 hover:bg-cream-300 text-charcoal-800 text-xs font-bold transition-all active:scale-95 shadow-sm"
+              >
+                <X className="w-4 h-4" />
+                Pass on {currentProfile.first_name}
+              </button>
+
+              <button
+                onClick={() =>
+                  handleOpenLikeModal(
+                    "profile",
+                    currentProfile.id,
+                    `Profile of ${currentProfile.first_name}`,
+                    "Full Profile Match"
+                  )
+                }
+                className="w-11 h-11 rounded-full bg-burgundy-700 hover:bg-burgundy-800 text-white flex items-center justify-center transition-transform hover:scale-105 active:scale-95 shadow-md"
+                title="Like overall profile"
+              >
+                <Heart className="w-5 h-5 fill-white" />
+              </button>
+            </div>
+          </div>
+        ) : (
+          /* Empty state */
+          <div className="bg-white p-12 rounded-4xl border border-burgundy-200 text-center space-y-4 shadow-sm my-12">
+            <div className="w-16 h-16 rounded-full bg-burgundy-50 text-burgundy-700 flex items-center justify-center mx-auto">
+              <Sparkles className="w-8 h-8" />
+            </div>
+            <h3 className="font-editorial text-2xl font-bold text-charcoal-900">
+              You're all caught up for today!
+            </h3>
+            <p className="text-sm text-charcoal-600 max-w-sm mx-auto">
+              You have reviewed all compatible singles in your radius. Expand your discovery filters or check your incoming likes.
+            </p>
+            <div className="pt-2 flex justify-center gap-3">
+              <button
+                onClick={() => {
+                  setActiveFilter({ intent: "all", city: "" });
+                  loadProfiles();
+                }}
+                className="px-6 py-2.5 bg-burgundy-700 text-white rounded-full text-xs font-semibold shadow-md"
+              >
+                Reset Discovery Filters
+              </button>
+              <Link
+                href="/likes"
+                className="px-6 py-2.5 bg-cream-200 text-charcoal-900 rounded-full text-xs font-semibold"
+              >
+                View Incoming Likes
+              </Link>
+            </div>
+          </div>
+        )}
+
+        {/* LIKE MODAL POPOVER WITH INTRO COMMENT */}
+        {likeTarget && (
+          <div className="fixed inset-0 z-50 bg-charcoal-950/60 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in duration-200">
+            <div className="bg-white w-full max-w-md rounded-4xl p-6 sm:p-8 border border-burgundy-200 shadow-2xl space-y-5">
+              <div className="flex items-center justify-between pb-3 border-b border-cream-200">
+                <span className="text-xs uppercase font-semibold text-burgundy-700 tracking-wider">
+                  Intentional Compliment
+                </span>
+                <button
+                  onClick={() => setLikeTarget(null)}
+                  className="p-1 rounded-full text-charcoal-400 hover:text-charcoal-800"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+
+              {/* Target Preview Box */}
+              <div className="bg-cream-50 p-4 rounded-2xl border border-burgundy-100 flex items-start gap-4">
+                {likeTarget.targetImage ? (
+                  <div className="relative w-16 h-20 rounded-xl overflow-hidden shrink-0 border border-burgundy-200">
+                    <Image
+                      src={likeTarget.targetImage}
+                      alt="Target"
+                      fill
+                      className="object-cover"
+                    />
+                  </div>
+                ) : (
+                  <div className="w-10 h-10 rounded-xl bg-burgundy-100 text-burgundy-800 flex items-center justify-center shrink-0">
+                    <Heart className="w-5 h-5 fill-burgundy-700" />
+                  </div>
+                )}
+                <div className="min-w-0 flex-1">
+                  <p className="text-xs font-bold text-charcoal-900 truncate">
+                    {likeTarget.targetTitle}
+                  </p>
+                  <p className="text-xs text-charcoal-600 line-clamp-2 mt-0.5">
+                    "{likeTarget.targetContent}"
+                  </p>
+                </div>
+              </div>
+
+              {/* Intro Comment Textarea */}
+              <div className="space-y-1.5">
+                <label className="block text-xs font-semibold text-charcoal-800">
+                  Attach an introductory note (Optional)
+                </label>
+                <textarea
+                  rows={3}
+                  maxLength={250}
+                  value={introComment}
+                  onChange={(e) => setIntroComment(e.target.value)}
+                  placeholder="Share a thoughtful thought or ask a genuine question..."
+                  className="w-full p-3.5 bg-cream-50 border border-burgundy-200 rounded-2xl text-xs focus:outline-none focus:ring-2 focus:ring-burgundy-700/20"
+                />
+                <div className="text-right text-[10px] text-charcoal-400">
+                  {introComment.length}/250 characters
+                </div>
+              </div>
+
+              {likeStatusMessage && (
+                <div className="p-3 bg-burgundy-50 border border-burgundy-200 text-burgundy-800 rounded-2xl text-xs font-semibold flex items-center gap-2">
+                  <Sparkles className="w-4 h-4 text-burgundy-700 shrink-0" />
+                  <span>{likeStatusMessage}</span>
+                </div>
+              )}
+
+              {/* Action Buttons */}
+              <div className="flex items-center gap-3 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setLikeTarget(null)}
+                  className="w-1/3 py-3 border border-burgundy-200 text-charcoal-700 hover:bg-cream-100 rounded-2xl text-xs font-semibold"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  onClick={handleSubmitLike}
+                  className="w-2/3 py-3 bg-burgundy-700 hover:bg-burgundy-800 text-white rounded-2xl text-xs font-semibold shadow-md flex items-center justify-center gap-2"
+                >
+                  <Send className="w-4 h-4" />
+                  Send Like & Note
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* REPORT MODAL */}
+        {reportingProfile && (
+          <div className="fixed inset-0 z-50 bg-charcoal-950/60 backdrop-blur-sm flex items-center justify-center p-4">
+            <div className="bg-white w-full max-w-md rounded-4xl p-6 sm:p-8 border border-burgundy-200 shadow-2xl space-y-4">
+              <h3 className="font-editorial text-xl font-bold text-charcoal-900">
+                Report {reportingProfile.first_name}
+              </h3>
+              <p className="text-xs text-charcoal-600">
+                Help maintain Mingle's trusted community. Reports are reviewed with highest priority.
+              </p>
+
+              {reportSubmitted ? (
+                <div className="p-4 bg-green-50 text-green-800 rounded-2xl text-xs font-semibold text-center">
+                  Report submitted. This profile has been blocked from your feed.
+                </div>
+              ) : (
+                <div className="space-y-4">
+                  <div>
+                    <label className="block text-xs font-semibold uppercase text-charcoal-700 mb-1.5">
+                      Violation Category
+                    </label>
+                    <select
+                      value={reportReason}
+                      onChange={(e) => setReportReason(e.target.value)}
+                      className="w-full p-3 bg-cream-50 border border-burgundy-200 rounded-2xl text-xs"
+                    >
+                      <option value="Inappropriate behavior or content">Inappropriate behavior or content</option>
+                      <option value="Fake profile or impersonation">Fake profile or impersonation</option>
+                      <option value="Underage member (Under 18)">Underage member (Under 18)</option>
+                      <option value="Harassment or abusive language">Harassment or abusive language</option>
+                      <option value="Financial solicitation / scam">Financial solicitation / scam</option>
+                    </select>
+                  </div>
+
+                  <div className="flex gap-3 pt-2">
+                    <button
+                      onClick={() => setReportingProfile(null)}
+                      className="w-1/2 py-2.5 border border-burgundy-200 rounded-2xl text-xs font-semibold"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      onClick={handleSubmitReport}
+                      className="w-1/2 py-2.5 bg-red-600 hover:bg-red-700 text-white rounded-2xl text-xs font-semibold"
+                    >
+                      Submit & Block
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* FILTER MODAL */}
+        {showFilterModal && (
+          <div className="fixed inset-0 z-50 bg-charcoal-950/60 backdrop-blur-sm flex items-center justify-center p-4">
+            <div className="bg-white w-full max-w-md rounded-4xl p-6 sm:p-8 border border-burgundy-200 shadow-2xl space-y-5">
+              <div className="flex items-center justify-between pb-3 border-b border-cream-200">
+                <h3 className="font-editorial text-xl font-bold text-charcoal-900">
+                  Discovery Filters
+                </h3>
+                <button
+                  onClick={() => setShowFilterModal(false)}
+                  className="p-1 text-charcoal-400 hover:text-charcoal-800"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+
+              <div className="space-y-4">
+                <div>
+                  <label className="block text-xs font-semibold uppercase text-charcoal-700 mb-1.5">
+                    Relationship Intent
+                  </label>
+                  <select
+                    value={activeFilter.intent}
+                    onChange={(e) => setActiveFilter({ ...activeFilter, intent: e.target.value })}
+                    className="w-full p-3 bg-cream-50 border border-burgundy-200 rounded-2xl text-xs"
+                  >
+                    <option value="all">All Intentions</option>
+                    <option value="long_term">Long-Term Relationship</option>
+                    <option value="life_partner">Life Partner / Marriage</option>
+                    <option value="dating">Dating with Intent</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold uppercase text-charcoal-700 mb-1.5">
+                    Filter by City / Neighborhood
+                  </label>
+                  <input
+                    type="text"
+                    value={activeFilter.city}
+                    onChange={(e) => setActiveFilter({ ...activeFilter, city: e.target.value })}
+                    placeholder="e.g. Mumbai, Bengaluru"
+                    className="w-full p-3 bg-cream-50 border border-burgundy-200 rounded-2xl text-xs"
+                  />
+                </div>
+              </div>
+
+              <button
+                onClick={() => setShowFilterModal(false)}
+                className="w-full py-3 bg-burgundy-700 text-white rounded-2xl text-xs font-semibold shadow-md"
+              >
+                Apply Filters
+              </button>
+            </div>
+          </div>
+        )}
+      </div>
+    </ProtectedAppLayout>
+  );
+}

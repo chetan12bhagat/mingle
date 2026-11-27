@@ -1,0 +1,698 @@
+"use client";
+
+import { useState } from "react";
+import { useRouter } from "next/navigation";
+import Image from "next/image";
+import Link from "next/link";
+import { 
+  Heart, 
+  ArrowRight, 
+  ArrowLeft, 
+  CheckCircle2, 
+  Upload, 
+  Trash2, 
+  Star, 
+  Sparkles, 
+  ShieldCheck, 
+  Sliders, 
+  Eye, 
+  User, 
+  Plus, 
+  HelpCircle 
+} from "lucide-react";
+import { MOCK_PROMPTS, MOCK_INTERESTS, CURRENT_USER_MOCK } from "@/lib/supabase/mock-data";
+import { calculateAge } from "@/lib/utils";
+
+export default function OnboardingPage() {
+  const router = useRouter();
+  const [currentStep, setCurrentStep] = useState(1);
+  const totalSteps = 8;
+
+  // Step 1: Account
+  const [firstName, setFirstName] = useState("Dev");
+  const [dateOfBirth, setDateOfBirth] = useState("1997-09-10");
+  const [phone, setPhone] = useState("+91 98765 43210");
+
+  // Step 2: Personal Details
+  const [gender, setGender] = useState("Man");
+  const [interestedIn, setInterestedIn] = useState<string[]>(["Woman"]);
+  const [city, setCity] = useState("Mumbai, Bandra");
+  const [profession, setProfession] = useState("Software Architect & Ceramicist");
+  const [education, setEducation] = useState("B.Tech Computer Science, IIT Bombay");
+  const [languages, setLanguages] = useState<string[]>(["English", "Hindi"]);
+
+  // Step 3: Relationship Intent & Visibility
+  const [relationshipIntent, setRelationshipIntent] = useState<string>("long_term");
+  const [showAge, setShowAge] = useState(true);
+  const [showDistance, setShowDistance] = useState(true);
+  const [showEducation, setShowEducation] = useState(true);
+
+  // Step 4: Photos (Up to 6)
+  const [photos, setPhotos] = useState<Array<{ id: string; url: string; isPrimary: boolean }>>([
+    {
+      id: "p1",
+      url: "https://images.unsplash.com/photo-1539571696357-5a69c17a67c6?auto=format&fit=crop&w=1200&q=80",
+      isPrimary: true,
+    },
+    {
+      id: "p2",
+      url: "https://images.unsplash.com/photo-1501196354995-cbb51c65aaea?auto=format&fit=crop&w=1200&q=80",
+      isPrimary: false,
+    },
+    {
+      id: "p3",
+      url: "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=1200&q=80",
+      isPrimary: false,
+    }
+  ]);
+
+  // Step 5: Personality Prompts (3 selected)
+  const [selectedPrompts, setSelectedPrompts] = useState<Array<{ promptId: string; question: string; answer: string }>>([
+    {
+      promptId: "p1",
+      question: "My ideal Sunday looks like...",
+      answer: "Morning run along Marine Drive, espresso tasting, and throwing stoneware ceramics in my workshop."
+    },
+    {
+      promptId: "p2",
+      question: "The quickest way to my heart is...",
+      answer: "Sharing your favorite obscure music track and surprising me with a thoughtfully chosen dessert."
+    },
+    {
+      promptId: "p5",
+      question: "Together, we could...",
+      answer: "Explore architectural ruins across Rajasthan and cultivate a home sanctuary filled with books."
+    }
+  ]);
+
+  // Step 6: Interests
+  const [selectedInterests, setSelectedInterests] = useState<string[]>(["i1", "i3", "i8", "i6"]);
+
+  // Step 7: Discovery Preferences
+  const [minAge, setMinAge] = useState(23);
+  const [maxAge, setMaxAge] = useState(32);
+  const [maxDistance, setMaxDistance] = useState(35);
+  const [preferredGenders, setPreferredGenders] = useState<string[]>(["Woman"]);
+
+  // Error handling
+  const [stepError, setStepError] = useState<string | null>(null);
+
+  // Handlers for photos
+  const handleAddSamplePhoto = () => {
+    if (photos.length >= 6) return;
+    const sampleUrls = [
+      "https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?auto=format&fit=crop&w=1200&q=80",
+      "https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&w=1200&q=80",
+      "https://images.unsplash.com/photo-1492562080023-ab3db95bfbce?auto=format&fit=crop&w=1200&q=80"
+    ];
+    const newUrl = sampleUrls[photos.length % sampleUrls.length];
+    setPhotos([...photos, { id: `p_${Date.now()}`, url: newUrl, isPrimary: photos.length === 0 }]);
+  };
+
+  const handleDeletePhoto = (id: string) => {
+    if (photos.length <= 1) {
+      setStepError("You must keep at least 1 profile photograph.");
+      return;
+    }
+    const updated = photos.filter(p => p.id !== id);
+    if (!updated.some(p => p.isPrimary) && updated.length > 0) {
+      updated[0].isPrimary = true;
+    }
+    setPhotos(updated);
+  };
+
+  const handleSetPrimary = (id: string) => {
+    setPhotos(photos.map(p => ({ ...p, isPrimary: p.id === id })));
+  };
+
+  // Handlers for step progression
+  const handleNext = () => {
+    setStepError(null);
+
+    if (currentStep === 1) {
+      if (!firstName || !dateOfBirth) {
+        setStepError("Please provide your name and birth date.");
+        return;
+      }
+      const age = calculateAge(dateOfBirth);
+      if (age < 18) {
+        setStepError("You must be at least 18 years of age to continue.");
+        return;
+      }
+    }
+
+    if (currentStep === 4 && photos.length < 2) {
+      setStepError("Please upload at least 2 profile photos for better match quality.");
+      return;
+    }
+
+    if (currentStep === 5) {
+      if (selectedPrompts.length !== 3) {
+        setStepError("Please complete exactly 3 personality prompts.");
+        return;
+      }
+      for (const p of selectedPrompts) {
+        if (!p.answer.trim()) {
+          setStepError("Please provide an answer for all 3 chosen prompts.");
+          return;
+        }
+      }
+    }
+
+    if (currentStep === 6 && selectedInterests.length < 3) {
+      setStepError("Please select at least 3 interests.");
+      return;
+    }
+
+    if (currentStep < totalSteps) {
+      setCurrentStep(currentStep + 1);
+    } else {
+      // Publish profile
+      const userProfile = {
+        first_name: firstName,
+        age: calculateAge(dateOfBirth),
+        city,
+        profession,
+        education,
+        relationship_intent: relationshipIntent,
+        photos,
+        answers: selectedPrompts,
+        interests: selectedInterests,
+        is_onboarded: true,
+      };
+      localStorage.setItem("mingle_user_profile", JSON.stringify(userProfile));
+      router.push("/discover");
+    }
+  };
+
+  const handlePrev = () => {
+    setStepError(null);
+    if (currentStep > 1) {
+      setCurrentStep(currentStep - 1);
+    }
+  };
+
+  return (
+    <div className="min-h-screen bg-cream-100 flex flex-col justify-between py-8 px-4 sm:px-6 lg:px-8">
+      {/* Top Header */}
+      <div className="max-w-2xl mx-auto w-full flex items-center justify-between pb-6 border-b border-burgundy-200/50">
+        <Link href="/" className="flex items-center gap-2">
+          <div className="w-8 h-8 rounded-full bg-burgundy-700 flex items-center justify-center text-white">
+            <Heart className="w-4 h-4 fill-rose-soft text-rose-soft" />
+          </div>
+          <span className="font-editorial text-2xl font-bold tracking-tight text-burgundy-700">
+            MINGLE
+          </span>
+        </Link>
+
+        {/* Progress pills */}
+        <div className="flex items-center gap-1.5">
+          {Array.from({ length: totalSteps }).map((_, i) => (
+            <div
+              key={i}
+              className={`h-2 rounded-full transition-all duration-300 ${
+                i + 1 === currentStep
+                  ? "w-8 bg-burgundy-700"
+                  : i + 1 < currentStep
+                  ? "w-3 bg-burgundy-400"
+                  : "w-3 bg-cream-300"
+              }`}
+            />
+          ))}
+          <span className="text-xs font-semibold text-charcoal-500 ml-2">
+            Step {currentStep} of {totalSteps}
+          </span>
+        </div>
+      </div>
+
+      {/* Main Form Content */}
+      <div className="max-w-2xl mx-auto w-full my-8">
+        <div className="bg-white p-6 sm:p-10 rounded-4xl border border-burgundy-200/60 shadow-editorial space-y-6">
+          {stepError && (
+            <div className="p-3.5 bg-red-50 border border-red-200 text-red-700 rounded-2xl text-xs font-medium">
+              {stepError}
+            </div>
+          )}
+
+          {/* STEP 1: ACCOUNT */}
+          {currentStep === 1 && (
+            <div className="space-y-6 animate-in fade-in duration-300">
+              <div className="space-y-2">
+                <span className="text-xs uppercase font-semibold text-burgundy-700 tracking-wider">Step 1</span>
+                <h2 className="font-editorial text-3xl font-bold text-charcoal-900">Your Identity</h2>
+                <p className="text-xs text-charcoal-600">The basics to establish your authentic, verified presence.</p>
+              </div>
+
+              <div className="space-y-4">
+                <div>
+                  <label className="block text-xs font-semibold uppercase text-charcoal-700 mb-1">First Name</label>
+                  <input
+                    type="text"
+                    value={firstName}
+                    onChange={(e) => setFirstName(e.target.value)}
+                    className="w-full px-4 py-3 bg-cream-50 border border-burgundy-200 rounded-2xl text-sm"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold uppercase text-charcoal-700 mb-1">Date of Birth (Must be 18+)</label>
+                  <input
+                    type="date"
+                    value={dateOfBirth}
+                    onChange={(e) => setDateOfBirth(e.target.value)}
+                    className="w-full px-4 py-3 bg-cream-50 border border-burgundy-200 rounded-2xl text-sm"
+                  />
+                  <p className="text-[11px] text-charcoal-500 mt-1">Calculated age: {calculateAge(dateOfBirth)} years old</p>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold uppercase text-charcoal-700 mb-1">Mobile Phone (For verification)</label>
+                  <input
+                    type="tel"
+                    value={phone}
+                    onChange={(e) => setPhone(e.target.value)}
+                    className="w-full px-4 py-3 bg-cream-50 border border-burgundy-200 rounded-2xl text-sm"
+                  />
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* STEP 2: PERSONAL DETAILS */}
+          {currentStep === 2 && (
+            <div className="space-y-6 animate-in fade-in duration-300">
+              <div className="space-y-2">
+                <span className="text-xs uppercase font-semibold text-burgundy-700 tracking-wider">Step 2</span>
+                <h2 className="font-editorial text-3xl font-bold text-charcoal-900">Personal Details</h2>
+                <p className="text-xs text-charcoal-600">Help compatible singles learn what defines your daily reality.</p>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs font-semibold uppercase text-charcoal-700 mb-1">I am a</label>
+                  <select
+                    value={gender}
+                    onChange={(e) => setGender(e.target.value)}
+                    className="w-full px-4 py-3 bg-cream-50 border border-burgundy-200 rounded-2xl text-sm"
+                  >
+                    <option value="Man">Man</option>
+                    <option value="Woman">Woman</option>
+                    <option value="Non-binary">Non-binary</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold uppercase text-charcoal-700 mb-1">Interested in</label>
+                  <select
+                    value={interestedIn[0]}
+                    onChange={(e) => setInterestedIn([e.target.value])}
+                    className="w-full px-4 py-3 bg-cream-50 border border-burgundy-200 rounded-2xl text-sm"
+                  >
+                    <option value="Woman">Women</option>
+                    <option value="Man">Men</option>
+                    <option value="Everyone">Everyone</option>
+                  </select>
+                </div>
+
+                <div className="sm:col-span-2">
+                  <label className="block text-xs font-semibold uppercase text-charcoal-700 mb-1">Neighborhood & City</label>
+                  <input
+                    type="text"
+                    value={city}
+                    onChange={(e) => setCity(e.target.value)}
+                    placeholder="e.g. Bandra West, Mumbai"
+                    className="w-full px-4 py-3 bg-cream-50 border border-burgundy-200 rounded-2xl text-sm"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold uppercase text-charcoal-700 mb-1">Profession</label>
+                  <input
+                    type="text"
+                    value={profession}
+                    onChange={(e) => setProfession(e.target.value)}
+                    placeholder="e.g. Architect"
+                    className="w-full px-4 py-3 bg-cream-50 border border-burgundy-200 rounded-2xl text-sm"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold uppercase text-charcoal-700 mb-1">Education</label>
+                  <input
+                    type="text"
+                    value={education}
+                    onChange={(e) => setEducation(e.target.value)}
+                    placeholder="e.g. IIT Bombay"
+                    className="w-full px-4 py-3 bg-cream-50 border border-burgundy-200 rounded-2xl text-sm"
+                  />
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* STEP 3: RELATIONSHIP GOALS & PRIVACY */}
+          {currentStep === 3 && (
+            <div className="space-y-6 animate-in fade-in duration-300">
+              <div className="space-y-2">
+                <span className="text-xs uppercase font-semibold text-burgundy-700 tracking-wider">Step 3</span>
+                <h2 className="font-editorial text-3xl font-bold text-charcoal-900">Relationship Intentions</h2>
+                <p className="text-xs text-charcoal-600">Total clarity prevents wasted time and misalignment.</p>
+              </div>
+
+              <div className="space-y-3">
+                {[
+                  { id: "long_term", title: "Long-Term Relationship", desc: "Open to romance that grows into a lasting commitment." },
+                  { id: "life_partner", title: "Life Partner / Marriage", desc: "Seeking a life companion with shared values." },
+                  { id: "dating", title: "Dating with Intent", desc: "Enjoying thoughtful dates while seeing where things lead." },
+                  { id: "friendship", title: "Meaningful Friendship", desc: "Expanding my circle with deep, creative kindred spirits." },
+                  { id: "figuring_out", title: "Still Figuring It Out", desc: "Keeping an open mind to the right human." },
+                ].map((item) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => setRelationshipIntent(item.id)}
+                    className={`w-full text-left p-4 rounded-2xl border transition-all flex items-center justify-between ${
+                      relationshipIntent === item.id
+                        ? "border-burgundy-700 bg-burgundy-50/50 shadow-sm"
+                        : "border-cream-300 hover:border-burgundy-300 bg-cream-50"
+                    }`}
+                  >
+                    <div>
+                      <h4 className="font-semibold text-sm text-charcoal-900">{item.title}</h4>
+                      <p className="text-xs text-charcoal-600">{item.desc}</p>
+                    </div>
+                    {relationshipIntent === item.id && (
+                      <CheckCircle2 className="w-5 h-5 text-burgundy-700 shrink-0" />
+                    )}
+                  </button>
+                ))}
+              </div>
+
+              <div className="pt-4 border-t border-cream-200 space-y-3">
+                <h4 className="text-xs font-semibold uppercase text-charcoal-700">Display Settings</h4>
+                <div className="flex items-center justify-between py-2">
+                  <span className="text-xs text-charcoal-800">Show age on public profile</span>
+                  <input
+                    type="checkbox"
+                    checked={showAge}
+                    onChange={(e) => setShowAge(e.target.checked)}
+                    className="w-4 h-4 text-burgundy-700 rounded"
+                  />
+                </div>
+                <div className="flex items-center justify-between py-2">
+                  <span className="text-xs text-charcoal-800">Show city & distance</span>
+                  <input
+                    type="checkbox"
+                    checked={showDistance}
+                    onChange={(e) => setShowDistance(e.target.checked)}
+                    className="w-4 h-4 text-burgundy-700 rounded"
+                  />
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* STEP 4: PROFILE PHOTOS */}
+          {currentStep === 4 && (
+            <div className="space-y-6 animate-in fade-in duration-300">
+              <div className="space-y-2">
+                <span className="text-xs uppercase font-semibold text-burgundy-700 tracking-wider">Step 4</span>
+                <h2 className="font-editorial text-3xl font-bold text-charcoal-900">Profile Photographs</h2>
+                <p className="text-xs text-charcoal-600">
+                  Upload up to 6 photos. Select your primary image. Photos of yourself in natural settings work best.
+                </p>
+              </div>
+
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
+                {photos.map((photo, idx) => (
+                  <div key={photo.id} className="relative group rounded-2xl overflow-hidden aspect-[3/4] border border-burgundy-200">
+                    <Image
+                      src={photo.url}
+                      alt={`Photo ${idx + 1}`}
+                      fill
+                      className="object-cover"
+                    />
+                    {photo.isPrimary && (
+                      <span className="absolute top-2 left-2 bg-burgundy-700 text-white text-[10px] font-semibold px-2 py-0.5 rounded-full flex items-center gap-1">
+                        <Star className="w-3 h-3 fill-white" /> Primary
+                      </span>
+                    )}
+                    <div className="absolute inset-0 bg-charcoal-950/60 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-2">
+                      {!photo.isPrimary && (
+                        <button
+                          type="button"
+                          onClick={() => handleSetPrimary(photo.id)}
+                          className="p-1.5 bg-white text-charcoal-900 rounded-full hover:bg-cream-100 text-xs"
+                          title="Set as Primary"
+                        >
+                          <Star className="w-4 h-4" />
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => handleDeletePhoto(photo.id)}
+                        className="p-1.5 bg-red-600 text-white rounded-full hover:bg-red-700 text-xs"
+                        title="Delete photo"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </div>
+                  </div>
+                ))}
+
+                {photos.length < 6 && (
+                  <button
+                    type="button"
+                    onClick={handleAddSamplePhoto}
+                    className="border-2 border-dashed border-burgundy-300 hover:border-burgundy-700 rounded-2xl flex flex-col items-center justify-center p-4 text-center aspect-[3/4] bg-cream-50 hover:bg-cream-100 transition-all text-burgundy-700"
+                  >
+                    <Plus className="w-6 h-6 mb-1" />
+                    <span className="text-xs font-semibold">Add Photo</span>
+                    <span className="text-[10px] text-charcoal-500">({photos.length}/6)</span>
+                  </button>
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* STEP 5: PERSONALITY PROMPTS */}
+          {currentStep === 5 && (
+            <div className="space-y-6 animate-in fade-in duration-300">
+              <div className="space-y-2">
+                <span className="text-xs uppercase font-semibold text-burgundy-700 tracking-wider">Step 5</span>
+                <h2 className="font-editorial text-3xl font-bold text-charcoal-900">Personality Prompts</h2>
+                <p className="text-xs text-charcoal-600">Choose 3 prompts that best articulate your wit, passions, and perspective.</p>
+              </div>
+
+              <div className="space-y-4">
+                {selectedPrompts.map((p, idx) => (
+                  <div key={idx} className="p-4 rounded-2xl bg-cream-50 border border-burgundy-200 space-y-2">
+                    <div className="flex items-center justify-between">
+                      <select
+                        value={p.promptId}
+                        onChange={(e) => {
+                          const chosen = MOCK_PROMPTS.find(mp => mp.id === e.target.value);
+                          if (chosen) {
+                            const updated = [...selectedPrompts];
+                            updated[idx].promptId = chosen.id;
+                            updated[idx].question = chosen.question;
+                            setSelectedPrompts(updated);
+                          }
+                        }}
+                        className="font-editorial text-sm font-bold text-burgundy-900 bg-transparent focus:outline-none"
+                      >
+                        {MOCK_PROMPTS.map(mp => (
+                          <option key={mp.id} value={mp.id}>{mp.question}</option>
+                        ))}
+                      </select>
+                      <span className="text-[11px] font-semibold text-burgundy-700">Prompt #{idx + 1}</span>
+                    </div>
+
+                    <textarea
+                      rows={2}
+                      maxLength={250}
+                      value={p.answer}
+                      onChange={(e) => {
+                        const updated = [...selectedPrompts];
+                        updated[idx].answer = e.target.value;
+                        setSelectedPrompts(updated);
+                      }}
+                      placeholder="Write your honest, witty response..."
+                      className="w-full p-3 bg-white border border-burgundy-200/80 rounded-xl text-xs focus:ring-1 focus:ring-burgundy-700"
+                    />
+                    <div className="text-right text-[10px] text-charcoal-400">
+                      {p.answer.length}/250 characters
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* STEP 6: INTERESTS */}
+          {currentStep === 6 && (
+            <div className="space-y-6 animate-in fade-in duration-300">
+              <div className="space-y-2">
+                <span className="text-xs uppercase font-semibold text-burgundy-700 tracking-wider">Step 6</span>
+                <h2 className="font-editorial text-3xl font-bold text-charcoal-900">Your Core Passions</h2>
+                <p className="text-xs text-charcoal-600">Select at least 3 topics to unlock shared-interest badges.</p>
+              </div>
+
+              <div className="flex flex-wrap gap-2.5">
+                {MOCK_INTERESTS.map((interest) => {
+                  const isSelected = selectedInterests.includes(interest.id);
+                  return (
+                    <button
+                      key={interest.id}
+                      type="button"
+                      onClick={() => {
+                        if (isSelected) {
+                          setSelectedInterests(selectedInterests.filter(id => id !== interest.id));
+                        } else {
+                          setSelectedInterests([...selectedInterests, interest.id]);
+                        }
+                      }}
+                      className={`px-4 py-2.5 rounded-full text-xs font-semibold transition-all ${
+                        isSelected
+                          ? "bg-burgundy-700 text-white shadow-md"
+                          : "bg-cream-50 text-charcoal-700 border border-burgundy-200 hover:border-burgundy-400"
+                      }`}
+                    >
+                      {interest.name}
+                    </button>
+                  );
+                })}
+              </div>
+              <p className="text-xs text-charcoal-500">Selected: {selectedInterests.length} passions</p>
+            </div>
+          )}
+
+          {/* STEP 7: DISCOVERY PREFERENCES */}
+          {currentStep === 7 && (
+            <div className="space-y-6 animate-in fade-in duration-300">
+              <div className="space-y-2">
+                <span className="text-xs uppercase font-semibold text-burgundy-700 tracking-wider">Step 7</span>
+                <h2 className="font-editorial text-3xl font-bold text-charcoal-900">Discovery Preferences</h2>
+                <p className="text-xs text-charcoal-600">Set the criteria for people you wish to meet.</p>
+              </div>
+
+              <div className="space-y-5">
+                <div>
+                  <div className="flex justify-between text-xs font-semibold text-charcoal-700 mb-1">
+                    <span>Age Range</span>
+                    <span className="text-burgundy-700">{minAge} – {maxAge} years old</span>
+                  </div>
+                  <div className="flex items-center gap-4">
+                    <input
+                      type="range"
+                      min={18}
+                      max={60}
+                      value={minAge}
+                      onChange={(e) => setMinAge(Number(e.target.value))}
+                      className="w-full accent-burgundy-700"
+                    />
+                    <input
+                      type="range"
+                      min={18}
+                      max={60}
+                      value={maxAge}
+                      onChange={(e) => setMaxAge(Number(e.target.value))}
+                      className="w-full accent-burgundy-700"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <div className="flex justify-between text-xs font-semibold text-charcoal-700 mb-1">
+                    <span>Maximum Distance Radius</span>
+                    <span className="text-burgundy-700">{maxDistance} km</span>
+                  </div>
+                  <input
+                    type="range"
+                    min={5}
+                    max={150}
+                    value={maxDistance}
+                    onChange={(e) => setMaxDistance(Number(e.target.value))}
+                    className="w-full accent-burgundy-700"
+                  />
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* STEP 8: PROFILE PREVIEW */}
+          {currentStep === 8 && (
+            <div className="space-y-6 animate-in fade-in duration-300">
+              <div className="space-y-2 text-center">
+                <span className="text-xs uppercase font-semibold text-burgundy-700 tracking-wider">Step 8</span>
+                <h2 className="font-editorial text-3xl font-bold text-charcoal-900">Profile Preview</h2>
+                <p className="text-xs text-charcoal-600">This is how your intentional profile appears to compatible members.</p>
+              </div>
+
+              {/* Editorial Card Preview */}
+              <div className="bg-white rounded-3xl border border-burgundy-200 overflow-hidden shadow-md max-w-sm mx-auto">
+                <div className="relative h-80 w-full">
+                  <Image
+                    src={photos.find(p => p.isPrimary)?.url || photos[0]?.url || "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=800"}
+                    alt="Preview"
+                    fill
+                    className="object-cover"
+                  />
+                  <div className="absolute inset-0 bg-gradient-to-t from-charcoal-950/80 via-transparent to-transparent" />
+                  <div className="absolute bottom-4 left-4 right-4 text-white">
+                    <h3 className="font-editorial text-2xl font-bold">
+                      {firstName}, {calculateAge(dateOfBirth)}
+                    </h3>
+                    <p className="text-xs text-rose-100">{profession} • {city}</p>
+                  </div>
+                </div>
+
+                <div className="p-4 space-y-3">
+                  <div className="bg-cream-100 p-3 rounded-2xl border border-burgundy-100">
+                    <p className="text-[11px] font-semibold text-burgundy-700">Personality Prompt</p>
+                    <p className="font-editorial text-xs font-bold text-charcoal-900">{selectedPrompts[0]?.question}</p>
+                    <p className="text-xs text-charcoal-700 mt-1">{selectedPrompts[0]?.answer}</p>
+                  </div>
+
+                  <div className="flex flex-wrap gap-1.5 pt-1">
+                    {selectedInterests.slice(0, 3).map(id => {
+                      const item = MOCK_INTERESTS.find(i => i.id === id);
+                      return (
+                        <span key={id} className="text-[10px] bg-cream-200 px-2 py-0.5 rounded-full text-charcoal-800">
+                          {item?.name}
+                        </span>
+                      );
+                    })}
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* Stepper Navigation Buttons */}
+          <div className="pt-6 border-t border-cream-200 flex items-center justify-between">
+            {currentStep > 1 ? (
+              <button
+                type="button"
+                onClick={handlePrev}
+                className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-full border border-burgundy-200 text-xs font-semibold text-charcoal-700 hover:bg-cream-100 transition-all"
+              >
+                <ArrowLeft className="w-4 h-4" />
+                Previous
+              </button>
+            ) : <div />}
+
+            <button
+              type="button"
+              onClick={handleNext}
+              className="inline-flex items-center gap-2 px-7 py-3 rounded-full bg-burgundy-700 hover:bg-burgundy-800 text-white text-xs font-semibold shadow-md hover:shadow-lg transition-all"
+            >
+              {currentStep === totalSteps ? "Publish Profile & Enter" : "Continue"}
+              <ArrowRight className="w-4 h-4" />
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
