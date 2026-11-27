@@ -96,6 +96,9 @@ export const MOCK_PROFILES: Profile[] = [
     relationship_intent: "long_term",
     bio: "Obsessed with brutalist geometry, pour-over Ethiopian roasts, and spontaneous vinyl crate digging.",
     is_onboarded: true,
+    is_verified: true,
+    verification_status: "verified",
+    verified_at: "2026-11-20T10:00:00.000Z",
     visibility_settings: { show_age: true, show_distance: true, show_education: true },
     photos: [
       {
@@ -171,6 +174,9 @@ export const MOCK_PROFILES: Profile[] = [
     relationship_intent: "long_term",
     bio: "Working on marine biodiversity preservation. Deeply passionate about ocean sailing, zero-waste cooking, and classical piano.",
     is_onboarded: true,
+    is_verified: true,
+    verification_status: "verified",
+    verified_at: "2026-11-22T14:30:00.000Z",
     visibility_settings: { show_age: true, show_distance: true, show_education: true },
     photos: [
       {
@@ -238,6 +244,8 @@ export const MOCK_PROFILES: Profile[] = [
     relationship_intent: "long_term",
     bio: "Passionate about typography, modern art museum visits, and making handcrafted ceramic cups on rainy afternoons.",
     is_onboarded: true,
+    is_verified: false,
+    verification_status: "unverified",
     visibility_settings: { show_age: true, show_distance: true, show_education: true },
     photos: [
       {
@@ -305,6 +313,9 @@ export const MOCK_PROFILES: Profile[] = [
     relationship_intent: "life_partner",
     bio: "Working to make cities greener and more pedestrian-friendly. Avid rock climber, sourdough baker, and lover of mountain trails.",
     is_onboarded: true,
+    is_verified: true,
+    verification_status: "verified",
+    verified_at: "2026-11-25T11:00:00.000Z",
     visibility_settings: { show_age: true, show_distance: true, show_education: true },
     photos: [
       {
@@ -372,6 +383,8 @@ export const MOCK_PROFILES: Profile[] = [
     relationship_intent: "life_partner",
     bio: "Finding balance between building zero-to-one tech products, reading historical fiction, and weekend hikes in Coorg.",
     is_onboarded: true,
+    is_verified: false,
+    verification_status: "unverified",
     visibility_settings: { show_age: true, show_distance: true, show_education: true },
     photos: [
       {
@@ -439,6 +452,8 @@ export const MOCK_PROFILES: Profile[] = [
     relationship_intent: "long_term",
     bio: "Always looking for golden-hour light. I tell stories through lenses and spend winters exploring the Himalayas with a 35mm camera.",
     is_onboarded: true,
+    is_verified: false,
+    verification_status: "unverified",
     visibility_settings: { show_age: true, show_distance: true, show_education: true },
     photos: [
       {

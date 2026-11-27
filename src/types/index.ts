@@ -4,6 +4,19 @@ export type TargetType = "photo" | "answer" | "profile";
 export type LikeStatus = "pending" | "accepted" | "declined";
 export type ModerationStatus = "pending" | "approved" | "flagged" | "rejected";
 export type SubscriptionTier = "free" | "plus" | "premium";
+export type VerificationStatus = "unverified" | "pending" | "verified" | "rejected";
+
+export interface VideoVerificationSubmission {
+  id: string;
+  profile_id: string;
+  user_name: string;
+  video_url: string;
+  challenge_prompt: string;
+  submitted_at: string;
+  status: VerificationStatus;
+  reviewed_at?: string;
+  reviewer_notes?: string;
+}
 
 export interface User {
   id: string;
@@ -63,6 +76,10 @@ export interface Profile {
   relationship_intent: RelationshipIntent;
   bio?: string;
   is_onboarded: boolean;
+  is_verified?: boolean;
+  verification_status?: VerificationStatus;
+  verification_video_url?: string;
+  verified_at?: string;
   visibility_settings?: {
     show_age?: boolean;
     show_distance?: boolean;

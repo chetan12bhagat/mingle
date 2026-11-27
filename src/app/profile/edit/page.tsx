@@ -18,9 +18,10 @@ import {
   Trash2, 
   Star, 
   ChevronLeft, 
-  ChevronRight,
-  Plus,
-  AlertCircle
+  ChevronRight, 
+  Plus, 
+  AlertCircle,
+  ShieldCheck 
 } from "lucide-react";
 
 export default function EditProfilePage() {
@@ -165,6 +166,47 @@ export default function EditProfilePage() {
             Profile and photo gallery updates saved successfully.
           </div>
         )}
+
+        {/* Video Verification Card */}
+        <div className="p-4 sm:p-5 bg-white rounded-3xl border border-burgundy-200/80 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="flex items-center gap-3">
+            <div className={`w-10 h-10 rounded-2xl flex items-center justify-center shrink-0 ${
+              profile.is_verified ? "bg-green-100 text-green-700" : "bg-burgundy-100 text-burgundy-700"
+            }`}>
+              <ShieldCheck className="w-5 h-5" />
+            </div>
+            <div>
+              <p className="text-xs font-bold text-charcoal-900 flex items-center gap-1.5">
+                <span>Video Verification</span>
+                {profile.is_verified ? (
+                  <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-green-100 text-green-800 border border-green-200">
+                    Verified Member
+                  </span>
+                ) : (
+                  <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-200">
+                    Unverified
+                  </span>
+                )}
+              </p>
+              <p className="text-[11px] text-charcoal-500 mt-0.5">
+                {profile.is_verified 
+                  ? "Your profile carries the official Verified tag across Discover and Matches."
+                  : "Submit a 5-second selfie video to prove authenticity and earn the Verified tag."}
+              </p>
+            </div>
+          </div>
+
+          <Link
+            href="/verify"
+            className={`px-4 py-2 rounded-full text-xs font-semibold shadow-sm shrink-0 transition-all text-center ${
+              profile.is_verified 
+                ? "bg-cream-200 hover:bg-cream-300 text-charcoal-900" 
+                : "bg-burgundy-700 hover:bg-burgundy-800 text-white"
+            }`}
+          >
+            {profile.is_verified ? "View Video Studio" : "Verify with Video"}
+          </Link>
+        </div>
 
         <form onSubmit={handleSave} className="bg-white p-6 sm:p-8 rounded-4xl border border-burgundy-200 space-y-6 shadow-sm">
           {/* Photo Gallery Manager */}

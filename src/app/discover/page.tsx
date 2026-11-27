@@ -34,7 +34,8 @@ export default function DiscoverPage() {
     intent: "all", 
     city: "",
     maxDistanceKm: 30,
-    strictRadius: true 
+    strictRadius: true,
+    onlyVerified: false 
   });
   const [showFilterModal, setShowFilterModal] = useState(false);
 
@@ -275,9 +276,12 @@ export default function DiscoverPage() {
                     <span className="text-2xl font-light text-rose-200">
                       {currentProfile.age}
                     </span>
-                    <span className="p-1 rounded-full bg-white/20 backdrop-blur-md text-white" title="Verified Profile">
-                      <ShieldCheck className="w-4 h-4 text-rose-soft" />
-                    </span>
+                    {currentProfile.is_verified && (
+                      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-white/25 backdrop-blur-md text-white text-[10px] font-bold shadow-sm" title="Video Verified Profile">
+                        <ShieldCheck className="w-3.5 h-3.5 text-rose-soft" />
+                        <span>Verified</span>
+                      </span>
+                    )}
                   </div>
 
                   <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs text-rose-100/90 font-medium">
@@ -513,7 +517,7 @@ export default function DiscoverPage() {
             <div className="pt-2 flex justify-center gap-3">
               <button
                 onClick={() => {
-                  setActiveFilter({ intent: "all", city: "", maxDistanceKm: 30, strictRadius: true });
+                  setActiveFilter({ intent: "all", city: "", maxDistanceKm: 30, strictRadius: true, onlyVerified: false });
                   loadProfiles();
                 }}
                 className="px-6 py-2.5 bg-burgundy-700 text-white rounded-full text-xs font-semibold shadow-md"
@@ -727,6 +731,25 @@ export default function DiscoverPage() {
                     type="checkbox"
                     checked={activeFilter.strictRadius}
                     onChange={(e) => setActiveFilter({ ...activeFilter, strictRadius: e.target.checked })}
+                    className="w-4 h-4 text-burgundy-700 rounded accent-burgundy-700"
+                  />
+                </div>
+
+                {/* Verified Profiles Only Toggle */}
+                <div className="p-3 bg-cream-50 rounded-2xl border border-burgundy-200/60 flex items-center justify-between">
+                  <div className="flex items-center gap-2.5">
+                    <div className="w-7 h-7 rounded-full bg-burgundy-100 flex items-center justify-center text-burgundy-800 shrink-0">
+                      <ShieldCheck className="w-4 h-4 text-burgundy-700" />
+                    </div>
+                    <div>
+                      <p className="text-xs font-bold text-charcoal-900">Verified Profiles Only</p>
+                      <p className="text-[10px] text-charcoal-500">Only recommend members with video verification.</p>
+                    </div>
+                  </div>
+                  <input
+                    type="checkbox"
+                    checked={activeFilter.onlyVerified}
+                    onChange={(e) => setActiveFilter({ ...activeFilter, onlyVerified: e.target.checked })}
                     className="w-4 h-4 text-burgundy-700 rounded accent-burgundy-700"
                   />
                 </div>

@@ -6,7 +6,9 @@ import {
   NotificationItem, 
   SubscriptionTier, 
   ModerationReport,
-  SubscriptionPlan
+  SubscriptionPlan,
+  VideoVerificationSubmission,
+  VerificationStatus
 } from "@/types";
 import { 
   MOCK_PROFILES, 
@@ -34,6 +36,8 @@ export const CLEAN_EMPTY_USER: Profile = {
   answers: [],
   interests: [],
   is_onboarded: false,
+  is_verified: false,
+  verification_status: "unverified",
   relationship_intent: "long_term",
 };
 
@@ -44,6 +48,30 @@ class MingleDataService {
   private matches: MatchItem[] = [];
   private messages: Record<string, Message[]> = {};
   private notifications: NotificationItem[] = [];
+  private verifications: VideoVerificationSubmission[] = [
+    {
+      id: "ver_sample_1",
+      profile_id: "usr_aarav_01",
+      user_name: "Aarav",
+      video_url: "https://assets.mixkit.co/videos/preview/mixkit-man-dancing-under-the-rain-42999-large.mp4",
+      challenge_prompt: "Turn your head gently to the left, then look into the lens and smile.",
+      submitted_at: new Date(Date.now() - 3600000 * 48).toISOString(),
+      status: "verified",
+      reviewed_at: new Date(Date.now() - 3600000 * 47).toISOString(),
+      reviewer_notes: "Face matches profile photos, liveness prompt completed naturally."
+    },
+    {
+      id: "ver_sample_2",
+      profile_id: "usr_ananya_04",
+      user_name: "Ananya",
+      video_url: "https://assets.mixkit.co/videos/preview/mixkit-woman-smiling-at-the-camera-in-a-studio-41477-large.mp4",
+      challenge_prompt: "Look into the lens and say clearly: 4 - 8 - 2",
+      submitted_at: new Date(Date.now() - 3600000 * 24).toISOString(),
+      status: "verified",
+      reviewed_at: new Date(Date.now() - 3600000 * 23).toISOString(),
+      reviewer_notes: "Clear audio and face match. Approved."
+    }
+  ];
   private initialized: boolean = false;
 
   constructor() {
@@ -69,6 +97,10 @@ class MingleDataService {
       if (storedMessages) {
         this.messages = JSON.parse(storedMessages);
       }
+      const storedVerifications = localStorage.getItem("mingle_verifications");
+      if (storedVerifications) {
+        this.verifications = JSON.parse(storedVerifications);
+      }
       this.initialized = true;
     } catch {
       // Storage unavailable or disabled
@@ -82,6 +114,7 @@ class MingleDataService {
       localStorage.setItem("mingle_user_likes", JSON.stringify(this.likes));
       localStorage.setItem("mingle_user_matches", JSON.stringify(this.matches));
       localStorage.setItem("mingle_user_messages", JSON.stringify(this.messages));
+      localStorage.setItem("mingle_verifications", JSON.stringify(this.verifications));
     } catch {
       // Ignore storage errors
     }
@@ -126,6 +159,7 @@ class MingleDataService {
     strictRadius?: boolean;
     userLat?: number;
     userLon?: number;
+    onlyVerified?: boolean;
   }): Profile[] {
     const userLat = filters?.userLat ?? this.currentUser.latitude ?? 19.0596;
     const userLon = filters?.userLon ?? this.currentUser.longitude ?? 72.8295;
@@ -143,6 +177,7 @@ class MingleDataService {
         if (filters?.maxAge && p.age > filters.maxAge) return false;
         if (filters?.intent && filters.intent !== "all" && p.relationship_intent !== filters.intent) return false;
         if (filters?.city && !p.city.toLowerCase().includes(filters.city.toLowerCase())) return false;
+        if (filters?.onlyVerified && !p.is_verified) return false;
         return true;
       })
       .map(p => {
@@ -371,6 +406,58 @@ class MingleDataService {
 
   public getAdminReports(): ModerationReport[] {
     return this.reports;
+  }
+
+  // 8. VIDEO VERIFICATION & TRUST ENGINE
+  public submitVideoVerification(videoUrl: string, challengePrompt: string): Profile {
+    this.currentUser.is_verified = true;
+    this.currentUser.verification_status = "verified";
+    this.currentUser.verification_video_url = videoUrl;
+    this.currentUser.verified_at = new Date().toISOString();
+
+    const submission: VideoVerificationSubmission = {
+      id: `ver_${Date.now()}`,
+      profile_id: this.currentUser.id,
+      user_name: this.currentUser.first_name || "New Member",
+      video_url: videoUrl,
+      challenge_prompt: challengePrompt,
+      submitted_at: new Date().toISOString(),
+      status: "verified",
+      reviewed_at: new Date().toISOString(),
+      reviewer_notes: "Auto-validated liveness test on submission."
+    };
+
+    this.verifications.unshift(submission);
+    this.persist();
+    return this.currentUser;
+  }
+
+  public getPendingVerifications(): VideoVerificationSubmission[] {
+    return this.verifications;
+  }
+
+  public reviewVerification(submissionId: string, status: VerificationStatus, reviewerNotes?: string): void {
+    const item = this.verifications.find(v => v.id === submissionId);
+    if (item) {
+      item.status = status;
+      item.reviewed_at = new Date().toISOString();
+      if (reviewerNotes) item.reviewer_notes = reviewerNotes;
+
+      // If reviewing current user
+      if (item.profile_id === this.currentUser.id) {
+        this.currentUser.verification_status = status;
+        this.currentUser.is_verified = status === "verified";
+      }
+
+      // If reviewing mock profiles
+      const target = this.profiles.find(p => p.id === item.profile_id);
+      if (target) {
+        target.verification_status = status;
+        target.is_verified = status === "verified";
+      }
+
+      this.persist();
+    }
   }
 
   public getAdminStats() {
