@@ -48,6 +48,7 @@ export default function DiscoverPage() {
 
   useEffect(() => {
     loadProfiles();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeFilter]);
 
   const loadProfiles = () => {
